@@ -1,0 +1,6 @@
+{
+  "name": "RK Electronics Center",
+  "description": "Offline-first shop management app for RK Electronics Center covering inventory, billing, udhaar ledger, and reports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

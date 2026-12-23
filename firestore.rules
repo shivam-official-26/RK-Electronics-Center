@@ -1,0 +1,249 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all access by default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function hasVerifiedEmail() {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email_verified == true;
+    }
+
+    function authEmailLower() {
+      return request.auth.token.email.lower();
+    }
+
+    // Bootstrapped primary shop owner (always verified Google email).
+    function isOwner() {
+      return hasVerifiedEmail()
+        && authEmailLower() == 'rkelectronicscenter.work@gmail.com';
+    }
+
+    // Secondary authorized administrator (owner's father) from /shop_config/admins.
+    // Fails closed if the config document does not exist or coAdminEmail is empty.
+    function isCoAdmin() {
+      return hasVerifiedEmail()
+        && exists(/databases/$(database)/documents/shop_config/admins)
+        && get(/databases/$(database)/documents/shop_config/admins).data.coAdminEmail is string
+        && get(/databases/$(database)/documents/shop_config/admins).data.coAdminEmail != ''
+        && authEmailLower() == get(/databases/$(database)/documents/shop_config/admins).data.coAdminEmail.lower();
+    }
+
+    // Strictly allows ONLY the two approved verified administrator Google accounts.
+    function isAuthorizedAdmin() {
+      return isOwner() || isCoAdmin();
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 160 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidEmailFormat(email) {
+      return email is string && email.size() <= 200 && (email == '' || email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$'));
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+    function isValidAdminConfig(data) {
+      return data.keys().hasAll(['ownerEmail', 'coAdminEmail', 'updatedByUid', 'updatedAt'])
+        && data.keys().hasOnly(['ownerEmail', 'coAdminEmail', 'ownerName', 'coAdminName', 'updatedByUid', 'updatedAt'])
+        && data.ownerEmail is string && data.ownerEmail.lower() == 'rkelectronicscenter.work@gmail.com'
+        && isValidEmailFormat(data.coAdminEmail)
+        && (!('ownerName' in data) || (data.ownerName is string && data.ownerName.size() <= 100))
+        && (!('coAdminName' in data) || (data.coAdminName is string && data.coAdminName.size() <= 100))
+        && data.updatedByUid is string && data.updatedByUid == request.auth.uid
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isAllowedEntityType(t) {
+      return t in [
+        'SHOP_SETTINGS',
+        'CATEGORY',
+        'PRODUCT',
+        'CUSTOMER',
+        'SUPPLIER',
+        'PURCHASE',
+        'BILL_ATTACHMENT',
+        'CUSTOMER_ATTACHMENT'
+      ];
+    }
+
+    function isValidSyncEntity(data) {
+      return data.keys().hasAll([
+          'recordType', 'recordId', 'version', 'baseVersion', 'isDeleted',
+          'deviceId', 'adminUid', 'adminEmail', 'clientUpdatedAtMs', 'payload',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'recordType', 'recordId', 'version', 'baseVersion', 'isDeleted',
+          'deviceId', 'adminUid', 'adminEmail', 'clientUpdatedAtMs', 'payload',
+          'createdAt', 'updatedAt'
+        ])
+        && data.recordType is string && isAllowedEntityType(data.recordType)
+        && isValidId(data.recordId)
+        && data.version is int && data.version >= 1
+        && data.baseVersion is int && data.baseVersion >= 0
+        && data.isDeleted is bool
+        && data.deviceId is string && data.deviceId.size() >= 1 && data.deviceId.size() <= 128
+        && data.adminUid is string && data.adminUid == request.auth.uid
+        && data.adminEmail is string && data.adminEmail.lower() == authEmailLower() && data.adminEmail.size() <= 200
+        && data.clientUpdatedAtMs is int && data.clientUpdatedAtMs >= 0
+        && data.payload is map && data.payload.size() <= 60
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isAllowedEventType(t) {
+      return t in [
+        'STOCK_MOVEMENT',
+        'PURCHASE_PRICE_HISTORY',
+        'QUICK_SALE',
+        'QUICK_SALE_ITEM',
+        'QUICK_SALE_AUDIT_LOG',
+        'PURCHASE_ITEM',
+        'SUPPLIER_PAYMENT',
+        'SALE',
+        'UDHAAR_ENTRY',
+        'UDHAAR_SALE_ITEM'
+      ];
+    }
+
+    function isValidSyncEvent(data) {
+      return data.keys().hasAll([
+          'eventType', 'eventId', 'deviceId', 'adminUid', 'adminEmail',
+          'recordedAtMs', 'payload', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'eventType', 'eventId', 'deviceId', 'adminUid', 'adminEmail',
+          'recordedAtMs', 'payload', 'createdAt'
+        ])
+        && data.eventType is string && isAllowedEventType(data.eventType)
+        && isValidId(data.eventId)
+        && data.deviceId is string && data.deviceId.size() >= 1 && data.deviceId.size() <= 128
+        && data.adminUid is string && data.adminUid == request.auth.uid
+        && data.adminEmail is string && data.adminEmail.lower() == authEmailLower() && data.adminEmail.size() <= 200
+        && data.recordedAtMs is int && data.recordedAtMs >= 0
+        && data.payload is map && data.payload.size() <= 60
+        && data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidSyncConflict(data) {
+      return data.keys().hasAll([
+          'recordType', 'recordId', 'status', 'localDeviceId', 'remoteDeviceId',
+          'localPayload', 'remotePayload', 'reportedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'recordType', 'recordId', 'recordLabel', 'status', 'localDeviceId',
+          'remoteDeviceId', 'localPayload', 'remotePayload', 'reportedByUid',
+          'resolvedByEmail', 'resolutionNote', 'createdAt', 'updatedAt'
+        ])
+        && data.recordType is string && isAllowedEntityType(data.recordType)
+        && isValidId(data.recordId)
+        && (!('recordLabel' in data) || (data.recordLabel is string && data.recordLabel.size() <= 200))
+        && data.status is string && data.status in ['OPEN', 'RESOLVED_LOCAL', 'RESOLVED_REMOTE']
+        && data.localDeviceId is string && data.localDeviceId.size() <= 128
+        && data.remoteDeviceId is string && data.remoteDeviceId.size() <= 128
+        && data.localPayload is map && data.localPayload.size() <= 60
+        && data.remotePayload is map && data.remotePayload.size() <= 60
+        && data.reportedByUid is string && data.reportedByUid.size() >= 1 && data.reportedByUid.size() <= 128
+        && (!('resolvedByEmail' in data) || (data.resolvedByEmail is string && data.resolvedByEmail.size() <= 200))
+        && (!('resolutionNote' in data) || (data.resolutionNote is string && data.resolutionNote.size() <= 500))
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- COLLECTION RULES ---
+
+    // 1. Two-admin allowlist: readable by both admins; ONLY the verified owner can edit coAdminEmail.
+    match /shop_config/admins {
+      allow get: if isAuthorizedAdmin();
+      allow list: if false;
+      allow create, update: if isOwner() && isValidAdminConfig(incoming());
+      allow delete: if false;
+    }
+
+    // 2. Mutable versioned master records (no hard deletes; soft-delete tombstone only).
+    match /sync_entities/{entityKey} {
+      allow get: if isAuthorizedAdmin() && isValidId(entityKey);
+      allow list: if isAuthorizedAdmin();
+
+      allow create: if isAuthorizedAdmin()
+        && isValidId(entityKey)
+        && isValidSyncEntity(incoming())
+        && incoming().version == 1;
+
+      allow update: if isAuthorizedAdmin()
+        && isValidId(entityKey)
+        && isValidSyncEntity(incoming())
+        && incoming().recordType == existing().recordType
+        && incoming().recordId == existing().recordId
+        && incoming().createdAt == existing().createdAt
+        && incoming().version >= existing().version
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'version', 'baseVersion', 'isDeleted', 'deviceId',
+          'adminUid', 'adminEmail', 'clientUpdatedAtMs', 'payload', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // 3. STRICTLY IMMUTABLE financial & stock transaction events (append-only; NO updates or deletes).
+    match /sync_events/{eventId} {
+      allow get: if isAuthorizedAdmin() && isValidId(eventId);
+      allow list: if isAuthorizedAdmin();
+
+      allow create: if isAuthorizedAdmin()
+        && isValidId(eventId)
+        && isValidSyncEvent(incoming())
+        && incoming().eventId == eventId;
+
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // 4. Flagged concurrent-edit conflicts preserved for manual administrator review.
+    match /sync_conflicts/{conflictId} {
+      allow get: if isAuthorizedAdmin() && isValidId(conflictId);
+      allow list: if isAuthorizedAdmin();
+
+      allow create: if isAuthorizedAdmin()
+        && isValidId(conflictId)
+        && isValidSyncConflict(incoming())
+        && incoming().reportedByUid == request.auth.uid
+        && incoming().status == 'OPEN';
+
+      allow update: if isAuthorizedAdmin()
+        && isValidId(conflictId)
+        && isValidSyncConflict(incoming())
+        && existing().status == 'OPEN'
+        && incoming().recordType == existing().recordType
+        && incoming().recordId == existing().recordId
+        && incoming().reportedByUid == existing().reportedByUid
+        && incoming().localPayload == existing().localPayload
+        && incoming().remotePayload == existing().remotePayload
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'resolvedByEmail', 'resolutionNote', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+  }
+}

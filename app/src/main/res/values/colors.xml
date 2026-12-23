@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand_cobalt">#FF0F4C81</color>
+    <color name="brand_navy">#FF0C4A7B</color>
+    <color name="brand_copper">#FFB45309</color>
+    <color name="brand_emerald">#FF0F766E</color>
+    <color name="surface_porcelain">#FFF4F7FA</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>

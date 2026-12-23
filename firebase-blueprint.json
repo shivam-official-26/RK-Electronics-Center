@@ -1,0 +1,257 @@
+{
+  "entities": {
+    "ShopAdminConfig": {
+      "title": "ShopAdminConfig",
+      "description": "Allowlist configuring the two authorized administrator Google accounts for RK Electronics Center.",
+      "type": "object",
+      "properties": {
+        "ownerEmail": {
+          "type": "string",
+          "description": "Verified Google email of the primary shop owner."
+        },
+        "coAdminEmail": {
+          "type": "string",
+          "description": "Verified Google email of the second authorized administrator (owner's father). Empty string means unconfigured (closed)."
+        },
+        "ownerName": {
+          "type": "string",
+          "description": "Display label for the shop owner."
+        },
+        "coAdminName": {
+          "type": "string",
+          "description": "Display label for the co-administrator."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner who last updated this config."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["ownerEmail", "coAdminEmail", "updatedByUid", "updatedAt"]
+    },
+    "SyncEntityRecord": {
+      "title": "SyncEntityRecord",
+      "description": "Mutable master-data record synced between the two admin phones (categories, products, customers, suppliers, bill metadata, draft purchases, settings). Uses optimistic versioning and soft deletes.",
+      "type": "object",
+      "properties": {
+        "recordType": {
+          "type": "string",
+          "enum": [
+            "SHOP_SETTINGS",
+            "CATEGORY",
+            "PRODUCT",
+            "CUSTOMER",
+            "SUPPLIER",
+            "PURCHASE",
+            "BILL_ATTACHMENT",
+            "CUSTOMER_ATTACHMENT"
+          ]
+        },
+        "recordId": {
+          "type": "string",
+          "description": "Stable client-generated UUID primary key matching Room."
+        },
+        "version": {
+          "type": "integer",
+          "description": "Monotonically increasing revision number for conflict detection."
+        },
+        "baseVersion": {
+          "type": "integer",
+          "description": "Prior revision number known to the writing device."
+        },
+        "isDeleted": {
+          "type": "boolean",
+          "description": "Soft-delete tombstone flag; records are never hard-deleted."
+        },
+        "deviceId": {
+          "type": "string",
+          "description": "Originating phone identifier."
+        },
+        "adminUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the writing administrator."
+        },
+        "adminEmail": {
+          "type": "string",
+          "description": "Verified email of the writing administrator."
+        },
+        "clientUpdatedAtMs": {
+          "type": "integer",
+          "description": "Device epoch millis when edited offline."
+        },
+        "payload": {
+          "type": "object",
+          "description": "Native map holding serialized Room entity fields."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "recordType",
+        "recordId",
+        "version",
+        "baseVersion",
+        "isDeleted",
+        "deviceId",
+        "adminUid",
+        "adminEmail",
+        "clientUpdatedAtMs",
+        "payload",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SyncImmutableEvent": {
+      "title": "SyncImmutableEvent",
+      "description": "Append-only immutable financial or stock transaction event (stock movements, quick sales, purchases items, supplier payments, udhaar debits/credits/reversals, sales, price history). Updates and deletes are strictly forbidden.",
+      "type": "object",
+      "properties": {
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "STOCK_MOVEMENT",
+            "PURCHASE_PRICE_HISTORY",
+            "QUICK_SALE",
+            "QUICK_SALE_ITEM",
+            "QUICK_SALE_AUDIT_LOG",
+            "PURCHASE_ITEM",
+            "SUPPLIER_PAYMENT",
+            "SALE",
+            "UDHAAR_ENTRY",
+            "UDHAAR_SALE_ITEM"
+          ]
+        },
+        "eventId": {
+          "type": "string",
+          "description": "Unique client UUID guaranteeing idempotent sync without duplicates."
+        },
+        "deviceId": {
+          "type": "string",
+          "description": "Originating phone identifier."
+        },
+        "adminUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the recording administrator."
+        },
+        "adminEmail": {
+          "type": "string",
+          "description": "Verified email of the recording administrator."
+        },
+        "recordedAtMs": {
+          "type": "integer",
+          "description": "Device epoch millis when the transaction originally occurred offline."
+        },
+        "payload": {
+          "type": "object",
+          "description": "Native map holding immutable transaction snapshot fields."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written once via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "eventType",
+        "eventId",
+        "deviceId",
+        "adminUid",
+        "adminEmail",
+        "recordedAtMs",
+        "payload",
+        "createdAt"
+      ]
+    },
+    "SyncConflictRecord": {
+      "title": "SyncConflictRecord",
+      "description": "Preserved conflict record flagged when both administrators modified the same master record offline.",
+      "type": "object",
+      "properties": {
+        "recordType": {
+          "type": "string"
+        },
+        "recordId": {
+          "type": "string"
+        },
+        "recordLabel": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["OPEN", "RESOLVED_LOCAL", "RESOLVED_REMOTE"]
+        },
+        "localDeviceId": {
+          "type": "string"
+        },
+        "remoteDeviceId": {
+          "type": "string"
+        },
+        "localPayload": {
+          "type": "object"
+        },
+        "remotePayload": {
+          "type": "object"
+        },
+        "reportedByUid": {
+          "type": "string"
+        },
+        "resolvedByEmail": {
+          "type": "string"
+        },
+        "resolutionNote": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "recordType",
+        "recordId",
+        "status",
+        "localDeviceId",
+        "remoteDeviceId",
+        "localPayload",
+        "remotePayload",
+        "reportedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/shop_config/admins": {
+      "schema": { "$ref": "ShopAdminConfig" },
+      "description": "Singleton allowlist locking access exclusively to the shop owner and co-admin (father)."
+    },
+    "/sync_entities/{entityKey}": {
+      "schema": { "$ref": "SyncEntityRecord" },
+      "description": "Versioned mutable master records synced between the two authorized admin phones."
+    },
+    "/sync_events/{eventId}": {
+      "schema": { "$ref": "SyncImmutableEvent" },
+      "description": "Append-only immutable financial and stock event log with strict create-only rules."
+    },
+    "/sync_conflicts/{conflictId}": {
+      "schema": { "$ref": "SyncConflictRecord" },
+      "description": "Flagged concurrent edit conflicts preserved for manual administrator review."
+    }
+  }
+}

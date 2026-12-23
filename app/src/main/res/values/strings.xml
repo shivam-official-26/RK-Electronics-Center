@@ -1,0 +1,180 @@
+<resources>
+    <string name="app_name">RK Electronics Center</string>
+    <string name="app_tagline">Parts, Equipment &amp; Ledger</string>
+
+    <!-- Navigation -->
+    <string name="nav_dashboard">Home</string>
+    <string name="nav_products">Products</string>
+    <string name="nav_sales">Sales</string>
+    <string name="nav_udhaar">Udhaar</string>
+    <string name="nav_more">More</string>
+    <string name="nav_settings">Settings</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_open_settings">Open settings</string>
+    <string name="cd_dashboard_banner">Decorative electronics circuit header</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_offline_badge">Offline Ready</string>
+    <string name="dashboard_stage_label">Stage 1 · Foundation</string>
+    <string name="dashboard_overview_title">Business Snapshot</string>
+    <string name="dashboard_modules_title">Shop Modules</string>
+    <string name="dashboard_modules_subtitle">Open any section to view its current local record count and planned workflow.</string>
+    <string name="metric_total_sales">Total Sales</string>
+    <string name="metric_udhaar_due">Udhaar Due</string>
+    <string name="metric_products">Products</string>
+    <string name="metric_customers">Customers</string>
+    <string name="dashboard_sync_card_title">Two-Phone Sync Ready</string>
+    <string name="dashboard_sync_card_body">Local Room tables include stable UUID keys, timestamps, soft-delete flags, and device IDs for future sync between two administrator phones.</string>
+    <string name="dashboard_empty_db_note">No business records stored yet. Local database is clean and ready.</string>
+
+    <!-- Modules -->
+    <string name="module_products">Products</string>
+    <string name="module_categories">Categories</string>
+    <string name="module_customers">Customers</string>
+    <string name="module_stock">Stock</string>
+    <string name="module_purchases">Purchases</string>
+    <string name="module_sales">Sales</string>
+    <string name="module_udhaar">Udhaar</string>
+    <string name="module_reports">Reports</string>
+
+    <string name="module_stage_badge">Stage 1 · Structure Ready</string>
+    <string name="module_records_label">Local Records</string>
+    <string name="module_empty_title">No %1$s yet</string>
+    <string name="module_empty_body">The local Room table for %1$s is set up with offline sync metadata. Data entry workflows will be enabled in the next build stage.</string>
+    <string name="module_planned_title">Planned Capabilities</string>
+    <string name="module_sync_schema_title">Database Schema Ready</string>
+    <string name="module_sync_schema_body">Includes UUID primary keys, modification timestamps, soft-delete support, and device attribution so records merge cleanly across both admin phones later.</string>
+    <string name="module_return_dashboard">Back to Dashboard</string>
+
+    <!-- More Hub -->
+    <string name="more_title">All Modules &amp; Tools</string>
+    <string name="more_subtitle">Access inventory, purchasing, reports, and shop configuration.</string>
+    <string name="more_section_operations">Operations &amp; Catalog</string>
+    <string name="more_section_analytics">Reports &amp; Settings</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_subtitle">Manage shop identity, device label, appearance, and local database details.</string>
+    <string name="settings_section_shop">Shop Profile</string>
+    <string name="settings_shop_name">Shop Name</string>
+    <string name="settings_owner_name">Admin / Owner Name</string>
+    <string name="settings_phone">Phone Number</string>
+    <string name="settings_gstin">GSTIN (Optional)</string>
+    <string name="settings_address">Street Address</string>
+    <string name="settings_city_state">City &amp; State</string>
+
+    <string name="settings_section_preferences">Inventory &amp; Device</string>
+    <string name="settings_low_stock">Low Stock Alert Threshold</string>
+    <string name="settings_device_label">This Device Label</string>
+    <string name="settings_device_id">Local Device ID</string>
+    <string name="settings_device_label_helper">Helps identify changes later when syncing two admin phones (e.g., Admin Phone 1 or Counter Phone).</string>
+
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+
+    <string name="settings_section_storage">Offline Storage &amp; Sync</string>
+    <string name="settings_storage_engine">Storage Engine</string>
+    <string name="settings_storage_engine_value">Room SQLite (On-device)</string>
+    <string name="settings_sync_status">Two-Phone Sync</string>
+    <string name="settings_sync_status_value">Active (Two-Admin Cloud Sync)</string>
+    <string name="settings_total_records">Stored Business Records</string>
+    <string name="settings_app_version">App Version</string>
+    <string name="settings_currency">Currency</string>
+    <string name="settings_currency_value">INR (₹)</string>
+
+    <string name="settings_save">Save Settings</string>
+    <string name="settings_saved_message">Settings saved locally</string>
+    <string name="settings_reset_unsaved">Discard Changes</string>
+    <string name="settings_error_shop_name">Shop name cannot be empty</string>
+    <string name="settings_error_threshold">Enter a valid whole number (0 or higher)</string>
+    <string name="settings_error_phone">Enter a valid phone number or leave blank</string>
+    <string name="settings_db_breakdown_title">Local Table Status</string>
+
+    <!-- Admin Authentication -->
+    <string name="auth_subtitle">Authorized Shop Administrators Only</string>
+    <string name="auth_feature_restricted_title">Two approved admins only</string>
+    <string name="auth_feature_restricted_body">Only the shop owner and the owner\'s father can access or sync shop records. No public registration or guest mode.</string>
+    <string name="auth_feature_offline_title">Works offline reliably</string>
+    <string name="auth_feature_offline_body">All products, bills, stock, and Udhaar entries are saved locally first and synced automatically when online.</string>
+    <string name="auth_feature_session_title">Stay signed in</string>
+    <string name="auth_feature_session_body">Your session persists across app restarts. You can sign out manually anytime from Settings.</string>
+    <string name="auth_google_button">Sign in with Google</string>
+    <string name="auth_signing_in">Signing in…</string>
+    <string name="auth_checking_session">Checking saved session…</string>
+    <string name="auth_footer_note">Secured with Google Sign-In and restricted Cloud Firestore rules.</string>
+    <string name="auth_unauthorized_title">Access Not Authorized</string>
+    <string name="auth_unauthorized_body">Signed in as %1$s. This account is not approved for RK Electronics Center.</string>
+    <string name="auth_unauthorized_hint">Only the Shop Owner account and the owner\'s father account configured in Sync Center can access shop records. Please sign out and choose an approved Google account.</string>
+
+    <!-- Sync Center & Settings Account -->
+    <string name="sync_center_title">Sync Center</string>
+    <string name="sync_status_label">Two-Phone Sync Status</string>
+    <string name="sync_stat_pending">Pending</string>
+    <string name="sync_stat_failed">Failed</string>
+    <string name="sync_stat_conflicts">Conflicts</string>
+    <string name="sync_never_synced">Not synced yet</string>
+    <string name="sync_last_synced_fmt">Last synced: %1$s</string>
+    <string name="sync_now_button">Sync Now</string>
+    <string name="sync_in_progress">Syncing…</string>
+    <string name="sync_waiting_network">Waiting for Internet</string>
+    <string name="sync_conflicts_open_title">Conflict Review (%1$d)</string>
+    <string name="sync_conflicts_open_subtitle">Both phones edited the same record offline. Nothing was deleted—choose which version to keep.</string>
+    <string name="sync_conflicts_resolved_title">Recently Resolved Conflicts</string>
+    <string name="sync_conflict_this_phone">This Phone</string>
+    <string name="sync_conflict_other_phone">Other Admin Phone</string>
+    <string name="sync_conflict_note_label">Resolution note (optional)</string>
+    <string name="sync_keep_local">Keep This Phone</string>
+    <string name="sync_accept_remote">Accept Other</string>
+    <string name="sync_failed_queue_title">Retry Queue (%1$d)</string>
+    <string name="sync_failed_queue_subtitle">These records could not upload yet and remain safely stored on this phone.</string>
+    <string name="sync_admins_title">Authorized Administrators</string>
+    <string name="sync_admins_subtitle">Only these two Google accounts can read or sync shop records.</string>
+    <string name="sync_owner_name_label">Shop Owner Name</string>
+    <string name="sync_coadmin_email_label">Second Admin Google Email (Father)</string>
+    <string name="sync_coadmin_email_helper">Leave empty to allow only the shop owner. Enter father\'s exact Gmail address to enable second phone sync.</string>
+    <string name="sync_coadmin_name_label">Second Admin Name</string>
+    <string name="sync_save_coadmin">Save Second Admin</string>
+    <string name="sync_coadmin_readonly_note">Only the Shop Owner account can change the approved second administrator email.</string>
+    <string name="sync_free_tier_note">Sync runs on Google Sign-In and Cloud Firestore with no Firebase Storage or paid billing enabled. Bill images remain stored on-device.</string>
+
+    <string name="settings_section_account">Account &amp; Synchronization</string>
+    <string name="settings_open_sync_center">Open Sync Center</string>
+    <string name="settings_sign_out">Sign Out</string>
+    <string name="settings_sign_out_title">Sign out of this phone?</string>
+    <string name="settings_sign_out_body">Your pending offline records will remain safely saved on this device and will sync the next time an approved admin signs in.</string>
+    <string name="settings_cancel">Cancel</string>
+    <string name="dashboard_open_sync">Tap to open Sync Center</string>
+
+    <!-- Enhanced Dashboard & Reports -->
+    <string name="dashboard_recorded_sales_title">Recorded Sales &amp; Dues</string>
+    <string name="recorded_sales_disclaimer_short">Logged app entries only — not total shop turnover.</string>
+    <string name="recorded_sales_disclaimer_full">Recorded sales include completed Quick Sales, non-reversed Udhaar credit sales, and billed sales logged in this app. They may not represent the shop\'s actual total turnover.</string>
+    <string name="dashboard_view_reports">Reports</string>
+    <string name="metric_today_recorded_sales">Today Recorded</string>
+    <string name="metric_month_recorded_sales">Month Recorded</string>
+    <string name="metric_supplier_due">Supplier Due</string>
+    <string name="dashboard_catalog_title">Inventory Overview</string>
+    <string name="metric_tracked">Tracked</string>
+    <string name="metric_not_tracked">Not Tracked</string>
+    <string name="dashboard_low_stock_title">Low &amp; Out-of-Stock Products</string>
+    <string name="dashboard_recent_tx_title">Recent Transactions</string>
+    <string name="dashboard_recent_tx_subtitle">Latest recorded sales, purchases, and payments.</string>
+
+    <string name="reports_title">Reports &amp; Backup</string>
+    <string name="reports_export_pdf">Export PDF report</string>
+    <string name="reports_export_csv">Export CSV</string>
+    <string name="reports_sales_purchases_title">Recorded Sales &amp; Purchases</string>
+    <string name="reports_gross_profit_title">Estimated Gross Profit</string>
+    <string name="reports_gross_profit_subtitle">Calculated only where both cost and selling prices exist.</string>
+    <string name="reports_gross_profit_empty">No sold line items in this period have both a reliable cost price and selling price recorded.</string>
+    <string name="reports_stock_valuation_title">Stock Valuation</string>
+    <string name="reports_top_selling_title">Top-Selling Products</string>
+    <string name="reports_slow_moving_title">Slow-Moving Products</string>
+    <string name="reports_customers_title">Customers &amp; Collections</string>
+    <string name="reports_suppliers_title">Supplier Outstanding</string>
+    <string name="reports_export_backup_title">Export, Backup &amp; Restore</string>
+    <string name="reports_export_backup_subtitle">Zero-cost local exports saved using Android\'s file picker.</string>
+    <string name="reports_backup_free_note">Backup JSON includes all shop records and a SHA-256 integrity checksum. Save it to phone storage or your own Google Drive folder with no paid service required.</string>
+</resources>
