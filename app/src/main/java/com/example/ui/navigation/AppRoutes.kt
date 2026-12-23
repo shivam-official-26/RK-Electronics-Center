@@ -22,6 +22,7 @@ object AppRoutes {
   const val MORE = "more"
   const val SETTINGS = "settings"
   const val SYNC_CENTER = "sync_center"
+  const val SHARED_DOCUMENTS = "shared_documents"
   const val QUICK_STOCK_OUT = "quick_stock_out"
 
   const val PRODUCT_DETAIL = "product_detail/{productId}"

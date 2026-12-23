@@ -137,7 +137,7 @@
     <string name="sync_coadmin_name_label">Second Admin Name</string>
     <string name="sync_save_coadmin">Save Second Admin</string>
     <string name="sync_coadmin_readonly_note">Only the Shop Owner account can change the approved second administrator email.</string>
-    <string name="sync_free_tier_note">Sync runs on Google Sign-In and Cloud Firestore with no Firebase Storage or paid billing enabled. Bill images remain stored on-device.</string>
+    <string name="sync_free_tier_note">Sync runs on Google Sign-In and Cloud Firestore (free Spark plan) with no Firebase Storage or paid billing enabled. Bill photos, JPGs, and PDFs auto-upload to a shared Google Drive folder.</string>
 
     <string name="settings_section_account">Account &amp; Synchronization</string>
     <string name="settings_open_sync_center">Open Sync Center</string>
@@ -177,4 +177,8 @@
     <string name="reports_export_backup_title">Export, Backup &amp; Restore</string>
     <string name="reports_export_backup_subtitle">Zero-cost local exports saved using Android\'s file picker.</string>
     <string name="reports_backup_free_note">Backup JSON includes all shop records and a SHA-256 integrity checksum. Save it to phone storage or your own Google Drive folder with no paid service required.</string>
+
+    <!-- Shared Google Drive Documents -->
+    <string name="shared_docs_title">Shared Documents</string>
+    <string name="shared_docs_subtitle">Bills, PDFs &amp; scans synced via shared Google Drive</string>
 </resources>

@@ -24,42 +24,63 @@ enum class SupplierPaymentType(val storageValue: String, val label: String) {
 }
 
 enum class BillStorageProvider(val storageValue: String, val label: String) {
-  LOCAL("LOCAL", "Local On-Device"),
-  GOOGLE_DRIVE("GOOGLE_DRIVE", "Google Drive (Free OAuth)");
+  LOCAL("LOCAL", "Temp Local Copy"),
+  GOOGLE_DRIVE("GOOGLE_DRIVE", "Google Drive");
 
   companion object {
     fun fromStorageValue(value: String): BillStorageProvider {
-      return if (value.equals("GOOGLE_DRIVE", ignoreCase = true)) GOOGLE_DRIVE else LOCAL
+      return if (value.equals("LOCAL", ignoreCase = true)) LOCAL else GOOGLE_DRIVE
     }
   }
 }
 
 enum class DriveSyncStatus(val storageValue: String, val label: String) {
-  LOCAL_ONLY("LOCAL_ONLY", "Saved Locally"),
-  PENDING_UPLOAD("PENDING_UPLOAD", "Queued for Drive"),
-  SYNCED("SYNCED", "Synced to Drive"),
+  PENDING_UPLOAD("PENDING_UPLOAD", "Pending Upload"),
+  UPLOADING("UPLOADING", "Uploading"),
+  UPLOADED("UPLOADED", "Uploaded"),
   FAILED("FAILED", "Upload Failed");
 
   companion object {
     fun fromStorageValue(value: String): DriveSyncStatus {
+      return when (value.uppercase()) {
+        "UPLOADED", "SYNCED" -> UPLOADED
+        "UPLOADING" -> UPLOADING
+        "FAILED" -> FAILED
+        "PENDING_UPLOAD", "LOCAL_ONLY" -> PENDING_UPLOAD
+        else -> PENDING_UPLOAD
+      }
+    }
+  }
+}
+
+enum class SharedDocumentCategory(val storageValue: String, val label: String) {
+  PURCHASE_BILL("PURCHASE_BILL", "Purchase Bill"),
+  CUSTOMER_BILL("CUSTOMER_BILL", "Customer Bill"),
+  SCANNED_DOCUMENT("SCANNED_DOCUMENT", "Scanned Document"),
+  OTHER("OTHER", "Other Document");
+
+  companion object {
+    fun fromStorageValue(value: String): SharedDocumentCategory {
       return entries.firstOrNull { it.storageValue.equals(value, ignoreCase = true) }
-        ?: LOCAL_ONLY
+        ?: PURCHASE_BILL
     }
   }
 }
 
 /**
- * Documents the planned zero-paid-billing Google Drive OAuth architecture for bill files.
- * Local internal storage is used as the active fallback until Android OAuth Client ID
- * (package name + SHA-1) is registered in Google Cloud Console for the shop's free Drive account.
+ * Shared Google Drive configuration for free-tier permanent document storage across both
+ * authorized administrator phones (zero Firebase Storage or paid billing).
  */
 object GoogleDriveBillStoragePlan {
-  const val OAUTH_SCOPE = "https://www.googleapis.com/auth/drive.file"
-  const val ROOT_FOLDER_NAME = "RK Electronics Center"
+  const val OAUTH_SCOPE = "https://www.googleapis.com/auth/drive"
+  const val ROOT_FOLDER_NAME = "RK Electronics Center - Documents"
   const val BILLS_SUBFOLDER_NAME = "Purchase Bills"
-  const val ACTIVE_FALLBACK_LABEL = "Local On-Device Storage (Active Fallback)"
+  const val CUSTOMER_BILLS_SUBFOLDER_NAME = "Customer Bills"
+  const val SCANNED_DOCS_SUBFOLDER_NAME = "Scanned Documents"
+  const val MAX_LOCAL_CACHE_BYTES = 50L * 1024L * 1024L
+  const val ACTIVE_FALLBACK_LABEL = "Shared Google Drive (15 GB Free Tier)"
   const val PLAN_SUMMARY =
-    "Uses least-privilege drive.file OAuth scope so bills upload to the shop's free Google Drive (15 GB included, zero Firebase Storage or paid billing). Room stores only drive_file_id, drive_web_view_link, and SHA-256 checksums for two-phone sharing."
+    "Uploads all bill photos, JPGs, PDFs, and scanned documents to one shared Google Drive folder accessible by both approved admin phones. Local files are kept only while pending upload or as a clearable temporary preview cache."
 }
 
 data class SupplierSummary(
@@ -185,6 +206,12 @@ data class BillAttachment(
   val driveFolderId: String?,
   val driveWebViewLink: String?,
   val driveSyncStatus: DriveSyncStatus,
+  val driveUploadedAt: Long? = null,
+  val driveUploadedByEmail: String = "",
+  val driveUploadError: String = "",
+  val driveUploadAttempts: Int = 0,
+  val localCacheCleaned: Boolean = false,
+  val documentCategory: SharedDocumentCategory = SharedDocumentCategory.PURCHASE_BILL,
   val isVerified: Boolean,
   val verifiedAt: Long?,
   val verificationNote: String,
@@ -201,6 +228,7 @@ data class BillAttachmentDraft(
   val fileType: AttachmentFileType,
   val fileSizeBytes: Long = 0L,
   val sha256Checksum: String = "",
+  val documentCategory: SharedDocumentCategory = SharedDocumentCategory.PURCHASE_BILL,
 )
 
 data class PurchaseSummary(

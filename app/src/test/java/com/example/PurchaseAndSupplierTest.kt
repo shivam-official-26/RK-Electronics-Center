@@ -300,8 +300,8 @@ class PurchaseAndSupplierTest {
         purchaseId = null,
       ) as PurchaseResult.Success
 
-    assertEquals(BillStorageProvider.LOCAL, billRes.data.storageProvider)
-    assertEquals(DriveSyncStatus.LOCAL_ONLY, billRes.data.driveSyncStatus)
+    assertEquals(BillStorageProvider.GOOGLE_DRIVE, billRes.data.storageProvider)
+    assertEquals(DriveSyncStatus.PENDING_UPLOAD, billRes.data.driveSyncStatus)
     assertFalse(billRes.data.isVerified)
     assertFalse(billRes.data.isLinkedToPurchase)
 

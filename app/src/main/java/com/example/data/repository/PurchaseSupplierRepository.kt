@@ -32,6 +32,7 @@ import com.example.data.model.PurchaseResult
 import com.example.data.model.PurchaseStatus
 import com.example.data.model.PurchaseSummary
 import com.example.data.model.PurchasesOverviewStats
+import com.example.data.model.SharedDocumentCategory
 import com.example.data.model.StockTrackingMode
 import com.example.data.model.SupplierDetail
 import com.example.data.model.SupplierDraft
@@ -188,6 +189,7 @@ class OfflineFirstPurchaseSupplierRepository(
   private val billDao: BillAttachmentDao,
   private val productDao: ProductDao,
   private val settingsDao: ShopSettingsDao,
+  private val onAttachmentQueued: () -> Unit = {},
 ) : PurchaseSupplierRepository {
 
   private val baseData =
@@ -530,13 +532,15 @@ class OfflineFirstPurchaseSupplierRepository(
           fileType = billDraft.fileType.storageValue,
           fileSizeBytes = billDraft.fileSizeBytes,
           sha256Checksum = billDraft.sha256Checksum,
-          storageProvider = BillStorageProvider.LOCAL.storageValue,
-          driveSyncStatus = DriveSyncStatus.LOCAL_ONLY.storageValue,
+          storageProvider = BillStorageProvider.GOOGLE_DRIVE.storageValue,
+          driveSyncStatus = DriveSyncStatus.PENDING_UPLOAD.storageValue,
+          documentCategory = billDraft.documentCategory.storageValue,
           recordedAt = now,
           sync = syncMeta(now, deviceId),
         )
       )
     }
+    if (draft.newBills.isNotEmpty()) onAttachmentQueued()
 
     draft.existingBillIdsToLink.forEach { billId ->
       billDao.linkBillToPurchase(
@@ -821,12 +825,14 @@ class OfflineFirstPurchaseSupplierRepository(
         fileType = draft.fileType.storageValue,
         fileSizeBytes = draft.fileSizeBytes,
         sha256Checksum = draft.sha256Checksum,
-        storageProvider = BillStorageProvider.LOCAL.storageValue,
-        driveSyncStatus = DriveSyncStatus.LOCAL_ONLY.storageValue,
+        storageProvider = BillStorageProvider.GOOGLE_DRIVE.storageValue,
+        driveSyncStatus = DriveSyncStatus.PENDING_UPLOAD.storageValue,
+        documentCategory = draft.documentCategory.storageValue,
         recordedAt = now,
         sync = syncMeta(now, deviceId),
       )
     billDao.upsertBill(entity)
+    onAttachmentQueued()
     return PurchaseResult.Success(entity.toDomain(emptyMap(), emptyMap()))
   }
 
@@ -1032,6 +1038,12 @@ class OfflineFirstPurchaseSupplierRepository(
       driveFolderId = driveFolderId,
       driveWebViewLink = driveWebViewLink,
       driveSyncStatus = DriveSyncStatus.fromStorageValue(driveSyncStatus),
+      driveUploadedAt = driveUploadedAt,
+      driveUploadedByEmail = driveUploadedByEmail,
+      driveUploadError = driveUploadError,
+      driveUploadAttempts = driveUploadAttempts,
+      localCacheCleaned = localCacheCleaned,
+      documentCategory = SharedDocumentCategory.fromStorageValue(documentCategory),
       isVerified = isVerified,
       verifiedAt = verifiedAt,
       verificationNote = verificationNote,

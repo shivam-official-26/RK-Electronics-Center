@@ -135,6 +135,14 @@ class FirestoreSyncEngine(
     }
   }
 
+  fun triggerSyncAsync() {
+    engineScope.launch {
+      if (connectivityMonitor.isCurrentlyOnline() && auth.currentUser != null) {
+        syncNow()
+      }
+    }
+  }
+
   fun attachAdminConfigListener() {
     val user = auth.currentUser ?: return
     if (!user.isEmailVerified) return

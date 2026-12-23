@@ -40,6 +40,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.data.drive.DriveConnectionSnapshot
+import com.example.data.drive.DriveUploadQueueManager
+import com.example.data.drive.GoogleDriveAuthManager
 import com.example.data.local.CustomerAttachmentStore
 import com.example.data.local.ProductImageStore
 import com.example.data.local.PurchaseBillStore
@@ -71,6 +74,7 @@ import com.example.ui.screens.PurchasesHubScreen
 import com.example.ui.screens.QuickStockOutScreen
 import com.example.ui.screens.ReportsScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.SharedDocumentsScreen
 import com.example.ui.screens.StockScreen
 import com.example.ui.screens.SupplierDetailScreen
 import com.example.ui.screens.SupplierFormScreen
@@ -91,6 +95,7 @@ import com.example.ui.viewmodel.PurchasesHubViewModel
 import com.example.ui.viewmodel.QuickStockOutViewModel
 import com.example.ui.viewmodel.ReportsViewModel
 import com.example.ui.viewmodel.SettingsViewModel
+import com.example.ui.viewmodel.SharedDocumentsViewModel
 import com.example.ui.viewmodel.StockViewModel
 import com.example.ui.viewmodel.SupplierDetailViewModel
 import com.example.ui.viewmodel.SupplierFormViewModel
@@ -109,6 +114,8 @@ fun RKAppShell(
   imageStore: ProductImageStore,
   attachmentStore: CustomerAttachmentStore,
   billStore: PurchaseBillStore,
+  driveAuthManager: GoogleDriveAuthManager,
+  driveQueueManager: DriveUploadQueueManager,
   syncEngine: FirestoreSyncEngine,
   adminEmail: String,
   adminRole: AdminRole,
@@ -116,6 +123,8 @@ fun RKAppShell(
   modifier: Modifier = Modifier,
 ) {
   val syncSnapshot by syncEngine.syncStatus.collectAsStateWithLifecycle(SyncStatusSnapshot())
+  val driveConnection by
+    driveQueueManager.connectionSnapshot.collectAsStateWithLifecycle(DriveConnectionSnapshot())
   val navController = rememberNavController()
   val dashboardViewModel: DashboardViewModel =
     viewModel(factory = DashboardViewModel.Factory(shopRepository, reportsRepository))
@@ -138,6 +147,7 @@ fun RKAppShell(
   val hideBottomNav =
     currentRoute == AppRoutes.SETTINGS ||
       currentRoute == AppRoutes.SYNC_CENTER ||
+      currentRoute == AppRoutes.SHARED_DOCUMENTS ||
       currentRoute == AppRoutes.PRODUCT_DETAIL ||
       currentRoute == AppRoutes.PRODUCT_FORM_EDIT ||
       currentRoute == AppRoutes.PRODUCT_FORM_CREATE ||
@@ -228,6 +238,9 @@ fun RKAppShell(
           imageStore = imageStore,
           attachmentStore = attachmentStore,
           billStore = billStore,
+          driveAuthManager = driveAuthManager,
+          driveQueueManager = driveQueueManager,
+          driveConnection = driveConnection,
           syncEngine = syncEngine,
           syncSnapshot = syncSnapshot,
           adminEmail = adminEmail,
@@ -293,6 +306,9 @@ fun RKAppShell(
           imageStore = imageStore,
           attachmentStore = attachmentStore,
           billStore = billStore,
+          driveAuthManager = driveAuthManager,
+          driveQueueManager = driveQueueManager,
+          driveConnection = driveConnection,
           syncEngine = syncEngine,
           syncSnapshot = syncSnapshot,
           adminEmail = adminEmail,
@@ -322,6 +338,9 @@ private fun RKNavHost(
   imageStore: ProductImageStore,
   attachmentStore: CustomerAttachmentStore,
   billStore: PurchaseBillStore,
+  driveAuthManager: GoogleDriveAuthManager,
+  driveQueueManager: DriveUploadQueueManager,
+  driveConnection: DriveConnectionSnapshot,
   syncEngine: FirestoreSyncEngine,
   syncSnapshot: SyncStatusSnapshot,
   adminEmail: String,
@@ -372,9 +391,13 @@ private fun RKNavHost(
     composable(AppRoutes.MORE) {
       MoreScreen(
         summary = currentSummary,
+        sharedDocsAttentionCount = driveConnection.queue.needsAttentionCount,
         onOpenModule = onOpenModule,
         onOpenQuickStockOut = {
           navController.navigate(AppRoutes.QUICK_STOCK_OUT) { launchSingleTop = true }
+        },
+        onOpenSharedDocuments = {
+          navController.navigate(AppRoutes.SHARED_DOCUMENTS) { launchSingleTop = true }
         },
         onOpenSettings = { navController.navigate(AppRoutes.SETTINGS) { launchSingleTop = true } },
       )
@@ -561,6 +584,8 @@ private fun RKNavHost(
       CustomerLedgerScreen(
         state = ledgerState,
         viewModel = ledgerViewModel,
+        attachmentStore = attachmentStore,
+        driveQueueManager = driveQueueManager,
         onEditCustomer = { id ->
           navController.navigate(AppRoutes.customerFormEdit(id)) { launchSingleTop = true }
         },
@@ -633,6 +658,10 @@ private fun RKNavHost(
         state = hubState,
         viewModel = hubViewModel,
         billStore = billStore,
+        driveQueueManager = driveQueueManager,
+        onOpenSharedDocuments = {
+          navController.navigate(AppRoutes.SHARED_DOCUMENTS) { launchSingleTop = true }
+        },
         onCreatePurchase = { supplierId, billId ->
           navController.navigate(
             AppRoutes.purchaseForm(supplierId = supplierId, billId = billId)
@@ -668,6 +697,7 @@ private fun RKNavHost(
         state = detailState,
         viewModel = supplierDetailVm,
         billStore = billStore,
+        driveQueueManager = driveQueueManager,
         onEditSupplier = { id ->
           navController.navigate(AppRoutes.supplierFormEdit(id)) { launchSingleTop = true }
         },
@@ -729,6 +759,7 @@ private fun RKNavHost(
         state = detailState,
         viewModel = detailVm,
         billStore = billStore,
+        driveQueueManager = driveQueueManager,
         onEditDraft = { id ->
           navController.navigate(AppRoutes.purchaseForm(purchaseId = id)) { launchSingleTop = true }
         },
@@ -889,13 +920,37 @@ private fun RKNavHost(
 
       SyncCenterScreen(
         snapshot = snapshot,
+        driveConnection = driveConnection,
         adminEmail = adminEmail,
         adminRole = adminRole,
         isBusy = isBusy,
         messages = syncVm.messages,
         onSyncNow = syncVm::syncNow,
+        onOpenSharedDocuments = {
+          navController.navigate(AppRoutes.SHARED_DOCUMENTS) { launchSingleTop = true }
+        },
         onResolveConflict = syncVm::resolveConflict,
         onUpdateCoAdmin = syncVm::updateCoAdmin,
+        onBack = { navController.popBackStack() },
+      )
+    }
+
+    composable(AppRoutes.SHARED_DOCUMENTS) {
+      val sharedDocsVm: SharedDocumentsViewModel =
+        viewModel(
+          factory =
+            SharedDocumentsViewModel.Factory(
+              driveQueueManager = driveQueueManager,
+              purchaseSupplierRepository = purchaseSupplierRepository,
+            )
+        )
+      val sharedDocsState by sharedDocsVm.uiState.collectAsStateWithLifecycle()
+
+      SharedDocumentsScreen(
+        state = sharedDocsState,
+        viewModel = sharedDocsVm,
+        driveAuthManager = driveAuthManager,
+        billStore = billStore,
         onBack = { navController.popBackStack() },
       )
     }

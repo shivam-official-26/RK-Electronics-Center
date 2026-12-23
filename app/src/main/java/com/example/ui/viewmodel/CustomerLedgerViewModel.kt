@@ -82,7 +82,44 @@ class CustomerLedgerViewModel(
       mimeType = saved.mimeType,
       fileType = if (saved.isPdf) AttachmentFileType.PDF else AttachmentFileType.IMAGE,
       fileSizeBytes = saved.sizeBytes,
+      sha256Checksum = saved.sha256Checksum,
     )
+  }
+
+  suspend fun importCapturedPhoto(tempFile: java.io.File): CustomerAttachmentDraft? {
+    val saved = attachmentStore.saveCapturedPhotoFile(tempFile)
+    if (saved == null) {
+      _events.emit(LedgerUiEvent.Message("Could not save captured bill photo"))
+      return null
+    }
+    return CustomerAttachmentDraft(
+      filePath = saved.filePath,
+      displayName = saved.displayName,
+      mimeType = saved.mimeType,
+      fileType = AttachmentFileType.IMAGE,
+      fileSizeBytes = saved.sizeBytes,
+      sha256Checksum = saved.sha256Checksum,
+    )
+  }
+
+  fun attachCapturedPhoto(tempFile: java.io.File, entryId: String?, caption: String = "") {
+    viewModelScope.launch {
+      isBusy.value = true
+      val draft = importCapturedPhoto(tempFile)?.copy(caption = caption)
+      if (draft != null) {
+        when (val result = repository.addAttachment(customerId, entryId, draft)) {
+          is LedgerResult.Success ->
+            _events.emit(
+              LedgerUiEvent.Message(
+                if (entryId == null) "Bill photo queued for Google Drive upload"
+                else "Bill photo linked & queued for Google Drive upload"
+              )
+            )
+          is LedgerResult.ValidationError -> _events.emit(LedgerUiEvent.Message(result.message))
+        }
+      }
+      isBusy.value = false
+    }
   }
 
   fun attachToExisting(uri: Uri, forcePdfHint: Boolean, entryId: String?, caption: String = "") {
@@ -94,8 +131,8 @@ class CustomerLedgerViewModel(
           is LedgerResult.Success ->
             _events.emit(
               LedgerUiEvent.Message(
-                if (entryId == null) "Attachment saved to customer profile"
-                else "Attachment linked to transaction"
+                if (entryId == null) "Attachment queued for Google Drive upload"
+                else "Attachment linked & queued for Google Drive upload"
               )
             )
           is LedgerResult.ValidationError -> _events.emit(LedgerUiEvent.Message(result.message))

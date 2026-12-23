@@ -13,12 +13,14 @@ import com.example.data.local.entity.StockMovementEntity
 import com.example.data.local.entity.UdhaarEntryEntity
 import com.example.data.local.entity.UdhaarSaleItemEntity
 import com.example.data.model.AttachmentFileType
+import com.example.data.model.BillStorageProvider
 import com.example.data.model.CustomerAttachment
 import com.example.data.model.CustomerAttachmentDraft
 import com.example.data.model.CustomerDraft
 import com.example.data.model.CustomerLedgerDetail
 import com.example.data.model.CustomerSummary
 import com.example.data.model.CustomerType
+import com.example.data.model.DriveSyncStatus
 import com.example.data.model.LedgerAdjustmentDraft
 import com.example.data.model.LedgerEntry
 import com.example.data.model.LedgerEntryKind
@@ -175,6 +177,7 @@ class OfflineFirstCustomerUdhaarRepository(
   private val attachmentDao: CustomerAttachmentDao,
   private val productDao: ProductDao,
   private val settingsDao: ShopSettingsDao,
+  private val onAttachmentQueued: () -> Unit = {},
 ) : CustomerUdhaarRepository {
 
   override val allCustomers: Flow<List<CustomerSummary>> =
@@ -649,11 +652,15 @@ class OfflineFirstCustomerUdhaarRepository(
         mimeType = draft.mimeType.ifBlank { "application/octet-stream" },
         fileType = draft.fileType.storageValue,
         fileSizeBytes = draft.fileSizeBytes,
+        sha256Checksum = draft.sha256Checksum,
+        storageProvider = BillStorageProvider.GOOGLE_DRIVE.storageValue,
+        driveSyncStatus = DriveSyncStatus.PENDING_UPLOAD.storageValue,
         caption = draft.caption.trim(),
         recordedAt = now,
         sync = syncMeta(now, deviceId),
       )
     attachmentDao.insertAttachment(entity)
+    onAttachmentQueued()
     return LedgerResult.Success(entity.toDomain())
   }
 
@@ -664,6 +671,7 @@ class OfflineFirstCustomerUdhaarRepository(
     now: Long,
     deviceId: String,
   ) {
+    var added = false
     drafts.forEach { draft ->
       if (draft.filePath.isNotBlank()) {
         attachmentDao.insertAttachment(
@@ -676,13 +684,18 @@ class OfflineFirstCustomerUdhaarRepository(
             mimeType = draft.mimeType.ifBlank { "application/octet-stream" },
             fileType = draft.fileType.storageValue,
             fileSizeBytes = draft.fileSizeBytes,
+            sha256Checksum = draft.sha256Checksum,
+            storageProvider = BillStorageProvider.GOOGLE_DRIVE.storageValue,
+            driveSyncStatus = DriveSyncStatus.PENDING_UPLOAD.storageValue,
             caption = draft.caption.trim(),
             recordedAt = now,
             sync = syncMeta(now, deviceId),
           )
         )
+        added = true
       }
     }
+    if (added) onAttachmentQueued()
   }
 
   private suspend fun currentDeviceId(): String =
@@ -721,6 +734,17 @@ class OfflineFirstCustomerUdhaarRepository(
       mimeType = mimeType,
       fileType = AttachmentFileType.fromStorageValue(fileType),
       fileSizeBytes = fileSizeBytes,
+      sha256Checksum = sha256Checksum,
+      storageProvider = BillStorageProvider.fromStorageValue(storageProvider),
+      driveFileId = driveFileId,
+      driveFolderId = driveFolderId,
+      driveWebViewLink = driveWebViewLink,
+      driveSyncStatus = DriveSyncStatus.fromStorageValue(driveSyncStatus),
+      driveUploadedAt = driveUploadedAt,
+      driveUploadedByEmail = driveUploadedByEmail,
+      driveUploadError = driveUploadError,
+      driveUploadAttempts = driveUploadAttempts,
+      localCacheCleaned = localCacheCleaned,
       caption = caption,
       recordedAt = recordedAt,
       syncState = sync.syncState,

@@ -13,6 +13,14 @@ data class SyncMetaEntity(
   @ColumnInfo(name = "co_admin_email") val coAdminEmail: String = "",
   @ColumnInfo(name = "co_admin_name") val coAdminName: String = "",
   @ColumnInfo(name = "owner_name") val ownerName: String = "",
+  @ColumnInfo(name = "drive_root_folder_id") val driveRootFolderId: String = "",
+  @ColumnInfo(name = "drive_purchase_folder_id") val drivePurchaseFolderId: String = "",
+  @ColumnInfo(name = "drive_customer_folder_id") val driveCustomerFolderId: String = "",
+  @ColumnInfo(name = "drive_scanned_folder_id") val driveScannedFolderId: String = "",
+  @ColumnInfo(name = "drive_shared_with_email") val driveSharedWithEmail: String = "",
+  @ColumnInfo(name = "drive_connected_email") val driveConnectedEmail: String = "",
+  @ColumnInfo(name = "drive_last_error") val driveLastError: String = "",
+  @ColumnInfo(name = "drive_authorized") val driveAuthorized: Boolean = false,
 ) {
   companion object {
     const val SINGLETON_ID = 1

@@ -234,6 +234,79 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "DriveFolderConfig": {
+      "title": "DriveFolderConfig",
+      "description": "Shared Google Drive folder structure IDs and sharing state for RK Electronics Center documents.",
+      "type": "object",
+      "properties": {
+        "rootFolderId": { "type": "string" },
+        "purchaseBillsFolderId": { "type": "string" },
+        "customerBillsFolderId": { "type": "string" },
+        "scannedDocsFolderId": { "type": "string" },
+        "ownerEmail": { "type": "string" },
+        "sharedWithEmail": { "type": "string" },
+        "updatedByUid": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "rootFolderId",
+        "purchaseBillsFolderId",
+        "customerBillsFolderId",
+        "scannedDocsFolderId",
+        "ownerEmail",
+        "sharedWithEmail",
+        "updatedByUid",
+        "updatedAt"
+      ]
+    },
+    "DriveAttachmentMetadata": {
+      "title": "DriveAttachmentMetadata",
+      "description": "Verified Google Drive file reference linking Drive file ID, filename, customer/supplier ID, transaction ID, and checksum.",
+      "type": "object",
+      "properties": {
+        "attachmentId": { "type": "string" },
+        "sourceType": { "type": "string", "enum": ["BILL_ATTACHMENT", "CUSTOMER_ATTACHMENT"] },
+        "documentCategory": { "type": "string", "enum": ["PURCHASE_BILL", "CUSTOMER_BILL", "SCANNED_DOCUMENT", "OTHER"] },
+        "driveFileId": { "type": "string" },
+        "driveFolderId": { "type": "string" },
+        "driveWebViewLink": { "type": "string" },
+        "fileName": { "type": "string" },
+        "mimeType": { "type": "string" },
+        "fileType": { "type": "string", "enum": ["IMAGE", "PDF"] },
+        "fileSizeBytes": { "type": "integer" },
+        "sha256Checksum": { "type": "string" },
+        "customerId": { "type": "string" },
+        "supplierId": { "type": "string" },
+        "transactionId": { "type": "string" },
+        "transactionType": { "type": "string", "enum": ["PURCHASE", "UDHAAR_ENTRY", "STANDALONE"] },
+        "caption": { "type": "string" },
+        "status": { "type": "string", "enum": ["UPLOADED"] },
+        "uploadedByUid": { "type": "string" },
+        "uploadedByEmail": { "type": "string" },
+        "recordedAtMs": { "type": "integer" },
+        "uploadedAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "attachmentId",
+        "sourceType",
+        "documentCategory",
+        "driveFileId",
+        "driveFolderId",
+        "fileName",
+        "mimeType",
+        "fileType",
+        "fileSizeBytes",
+        "status",
+        "uploadedByUid",
+        "uploadedByEmail",
+        "recordedAtMs",
+        "uploadedAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -252,6 +325,14 @@
     "/sync_conflicts/{conflictId}": {
       "schema": { "$ref": "SyncConflictRecord" },
       "description": "Flagged concurrent edit conflicts preserved for manual administrator review."
+    },
+    "/shop_config/drive": {
+      "schema": { "$ref": "DriveFolderConfig" },
+      "description": "Shared Google Drive folder structure readable by both authorized admins and managed by the owner."
+    },
+    "/drive_attachments/{attachmentId}": {
+      "schema": { "$ref": "DriveAttachmentMetadata" },
+      "description": "Verified Google Drive file metadata shared between both admin phones."
     }
   }
 }

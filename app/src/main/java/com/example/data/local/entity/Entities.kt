@@ -247,13 +247,20 @@ data class BillAttachmentEntity(
   @ColumnInfo(name = "file_type") val fileType: String,
   @ColumnInfo(name = "file_size_bytes") val fileSizeBytes: Long = 0L,
   @ColumnInfo(name = "sha256_checksum") val sha256Checksum: String = "",
-  /** LOCAL or GOOGLE_DRIVE (free-tier OAuth reference plan). */
-  @ColumnInfo(name = "storage_provider") val storageProvider: String = "LOCAL",
+  /** GOOGLE_DRIVE (shared permanent storage) or legacy LOCAL. */
+  @ColumnInfo(name = "storage_provider") val storageProvider: String = "GOOGLE_DRIVE",
   @ColumnInfo(name = "drive_file_id") val driveFileId: String? = null,
   @ColumnInfo(name = "drive_folder_id") val driveFolderId: String? = null,
   @ColumnInfo(name = "drive_web_view_link") val driveWebViewLink: String? = null,
-  /** LOCAL_ONLY, PENDING_UPLOAD, SYNCED, or FAILED. */
-  @ColumnInfo(name = "drive_sync_status") val driveSyncStatus: String = "LOCAL_ONLY",
+  /** PENDING_UPLOAD, UPLOADING, UPLOADED, or FAILED. */
+  @ColumnInfo(name = "drive_sync_status") val driveSyncStatus: String = "PENDING_UPLOAD",
+  @ColumnInfo(name = "drive_uploaded_at") val driveUploadedAt: Long? = null,
+  @ColumnInfo(name = "drive_uploaded_by_email") val driveUploadedByEmail: String = "",
+  @ColumnInfo(name = "drive_upload_error") val driveUploadError: String = "",
+  @ColumnInfo(name = "drive_upload_attempts") val driveUploadAttempts: Int = 0,
+  @ColumnInfo(name = "local_cache_cleaned") val localCacheCleaned: Boolean = false,
+  /** PURCHASE_BILL, CUSTOMER_BILL, SCANNED_DOCUMENT, or OTHER. */
+  @ColumnInfo(name = "document_category") val documentCategory: String = "PURCHASE_BILL",
   @ColumnInfo(name = "is_verified") val isVerified: Boolean = false,
   @ColumnInfo(name = "verified_at") val verifiedAt: Long? = null,
   @ColumnInfo(name = "verification_note") val verificationNote: String = "",
@@ -327,6 +334,19 @@ data class CustomerAttachmentEntity(
   /** IMAGE or PDF. */
   @ColumnInfo(name = "file_type") val fileType: String,
   @ColumnInfo(name = "file_size_bytes") val fileSizeBytes: Long = 0L,
+  @ColumnInfo(name = "sha256_checksum") val sha256Checksum: String = "",
+  /** GOOGLE_DRIVE (shared permanent storage) or legacy LOCAL. */
+  @ColumnInfo(name = "storage_provider") val storageProvider: String = "GOOGLE_DRIVE",
+  @ColumnInfo(name = "drive_file_id") val driveFileId: String? = null,
+  @ColumnInfo(name = "drive_folder_id") val driveFolderId: String? = null,
+  @ColumnInfo(name = "drive_web_view_link") val driveWebViewLink: String? = null,
+  /** PENDING_UPLOAD, UPLOADING, UPLOADED, or FAILED. */
+  @ColumnInfo(name = "drive_sync_status") val driveSyncStatus: String = "PENDING_UPLOAD",
+  @ColumnInfo(name = "drive_uploaded_at") val driveUploadedAt: Long? = null,
+  @ColumnInfo(name = "drive_uploaded_by_email") val driveUploadedByEmail: String = "",
+  @ColumnInfo(name = "drive_upload_error") val driveUploadError: String = "",
+  @ColumnInfo(name = "drive_upload_attempts") val driveUploadAttempts: Int = 0,
+  @ColumnInfo(name = "local_cache_cleaned") val localCacheCleaned: Boolean = false,
   val caption: String = "",
   @ColumnInfo(name = "recorded_at") val recordedAt: Long = System.currentTimeMillis(),
   @Embedded val sync: SyncMetadata = SyncMetadata(),

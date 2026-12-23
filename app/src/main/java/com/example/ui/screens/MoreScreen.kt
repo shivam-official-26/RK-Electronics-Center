@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.FlashOn
+import androidx.compose.material.icons.outlined.FolderShared
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -51,8 +52,10 @@ import com.example.ui.components.icon
 @Composable
 fun MoreScreen(
   summary: DashboardSummary,
+  sharedDocsAttentionCount: Int = 0,
   onOpenModule: (ModuleType) -> Unit,
   onOpenQuickStockOut: () -> Unit,
+  onOpenSharedDocuments: () -> Unit,
   onOpenSettings: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -128,6 +131,17 @@ fun MoreScreen(
               iconTint = accentContentColor(ModuleType.REPORTS.accent),
               onClick = { onOpenModule(ModuleType.REPORTS) },
               testTag = "more_item_reports",
+            )
+            MoreListCard(
+              title = stringResource(R.string.shared_docs_title),
+              subtitle = stringResource(R.string.shared_docs_subtitle),
+              badgeText =
+                if (sharedDocsAttentionCount > 0) "$sharedDocsAttentionCount queued" else null,
+              icon = Icons.Outlined.FolderShared,
+              iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
+              iconTint = MaterialTheme.colorScheme.primary,
+              onClick = onOpenSharedDocuments,
+              testTag = "more_item_shared_documents",
             )
             MoreListCard(
               title = stringResource(R.string.settings_title),

@@ -169,6 +169,65 @@ service cloud.firestore {
         && data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
+    function isValidDriveConfig(data) {
+      return data.keys().hasAll([
+          'rootFolderId', 'purchaseBillsFolderId', 'customerBillsFolderId',
+          'scannedDocsFolderId', 'ownerEmail', 'sharedWithEmail', 'updatedByUid', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'rootFolderId', 'purchaseBillsFolderId', 'customerBillsFolderId',
+          'scannedDocsFolderId', 'ownerEmail', 'sharedWithEmail', 'updatedByUid', 'updatedAt'
+        ])
+        && data.rootFolderId is string && data.rootFolderId.size() <= 200
+        && data.purchaseBillsFolderId is string && data.purchaseBillsFolderId.size() <= 200
+        && data.customerBillsFolderId is string && data.customerBillsFolderId.size() <= 200
+        && data.scannedDocsFolderId is string && data.scannedDocsFolderId.size() <= 200
+        && data.ownerEmail is string && data.ownerEmail.lower() == 'rkelectronicscenter.work@gmail.com'
+        && isValidEmailFormat(data.sharedWithEmail)
+        && data.updatedByUid is string && data.updatedByUid == request.auth.uid
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidDriveAttachment(data) {
+      return data.keys().hasAll([
+          'attachmentId', 'sourceType', 'documentCategory', 'driveFileId',
+          'driveFolderId', 'fileName', 'mimeType', 'fileType', 'fileSizeBytes',
+          'status', 'uploadedByUid', 'uploadedByEmail', 'recordedAtMs',
+          'uploadedAtMs', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'attachmentId', 'sourceType', 'documentCategory', 'driveFileId',
+          'driveFolderId', 'driveWebViewLink', 'fileName', 'mimeType', 'fileType',
+          'fileSizeBytes', 'sha256Checksum', 'customerId', 'supplierId',
+          'transactionId', 'transactionType', 'caption', 'status',
+          'uploadedByUid', 'uploadedByEmail', 'recordedAtMs', 'uploadedAtMs',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.attachmentId)
+        && data.sourceType is string && data.sourceType in ['BILL_ATTACHMENT', 'CUSTOMER_ATTACHMENT']
+        && data.documentCategory is string && data.documentCategory in ['PURCHASE_BILL', 'CUSTOMER_BILL', 'SCANNED_DOCUMENT', 'OTHER']
+        && data.driveFileId is string && data.driveFileId.size() >= 1 && data.driveFileId.size() <= 200
+        && data.driveFolderId is string && data.driveFolderId.size() >= 1 && data.driveFolderId.size() <= 200
+        && (!('driveWebViewLink' in data) || (data.driveWebViewLink is string && data.driveWebViewLink.size() <= 500 && data.driveWebViewLink.matches('^https://.*')))
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 300
+        && data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 120
+        && data.fileType is string && data.fileType in ['IMAGE', 'PDF']
+        && data.fileSizeBytes is int && data.fileSizeBytes >= 0
+        && (!('sha256Checksum' in data) || (data.sha256Checksum is string && data.sha256Checksum.size() <= 128))
+        && (!('customerId' in data) || isValidId(data.customerId))
+        && (!('supplierId' in data) || isValidId(data.supplierId))
+        && (!('transactionId' in data) || isValidId(data.transactionId))
+        && (!('transactionType' in data) || (data.transactionType is string && data.transactionType in ['PURCHASE', 'UDHAAR_ENTRY', 'STANDALONE']))
+        && (!('caption' in data) || (data.caption is string && data.caption.size() <= 500))
+        && data.status is string && data.status == 'UPLOADED'
+        && data.uploadedByUid is string && data.uploadedByUid.size() >= 1 && data.uploadedByUid.size() <= 128
+        && isValidEmailFormat(data.uploadedByEmail) && data.uploadedByEmail != ''
+        && data.recordedAtMs is int && data.recordedAtMs >= 0
+        && data.uploadedAtMs is int && data.uploadedAtMs >= 0
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
     // --- COLLECTION RULES ---
 
     // 1. Two-admin allowlist: readable by both admins; ONLY the verified owner can edit coAdminEmail.
@@ -241,6 +300,43 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'status', 'resolvedByEmail', 'resolutionNote', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // 5. Shared Google Drive folder IDs (readable by both admins; only verified owner updates folder/sharing config).
+    match /shop_config/drive {
+      allow get: if isAuthorizedAdmin();
+      allow list: if false;
+      allow create, update: if isOwner() && isValidDriveConfig(incoming());
+      allow delete: if false;
+    }
+
+    // 6. Verified Google Drive attachment metadata index (only created/updated after confirmed Drive upload).
+    match /drive_attachments/{attachmentId} {
+      allow get: if isAuthorizedAdmin() && isValidId(attachmentId);
+      allow list: if isAuthorizedAdmin();
+
+      allow create: if isAuthorizedAdmin()
+        && isValidId(attachmentId)
+        && isValidDriveAttachment(incoming())
+        && incoming().attachmentId == attachmentId
+        && incoming().uploadedByUid == request.auth.uid
+        && incoming().uploadedByEmail.lower() == authEmailLower();
+
+      allow update: if isAuthorizedAdmin()
+        && isValidId(attachmentId)
+        && isValidDriveAttachment(incoming())
+        && incoming().attachmentId == existing().attachmentId
+        && incoming().sourceType == existing().sourceType
+        && incoming().driveFileId == existing().driveFileId
+        && incoming().uploadedByUid == existing().uploadedByUid
+        && incoming().uploadedByEmail == existing().uploadedByEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'fileName', 'customerId', 'supplierId', 'transactionId', 'transactionType',
+          'caption', 'driveWebViewLink', 'updatedAt'
         ]);
 
       allow delete: if false;

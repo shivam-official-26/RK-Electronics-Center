@@ -22,13 +22,15 @@ data class StoredBillFile(
 
 /**
  * Stores purchase bill photos (from Camera or Photo Picker) and PDFs (from SAF OpenDocument)
- * in app-internal storage with SHA-256 checksums for future deduplicated Google Drive sync.
+ * in the temporary durable `pending_uploads/` queue with SHA-256 checksums.
+ * Once Google Drive upload & verification succeed, DriveUploadQueueManager moves the file
+ * into the clearable `drive_cache/` preview directory.
  *
  * Requires zero broad storage permissions.
  */
 class PurchaseBillStore(private val context: Context) {
   private val billsDir: File
-    get() = File(context.filesDir, "purchase_bills").apply { if (!exists()) mkdirs() }
+    get() = File(context.filesDir, "pending_uploads").apply { if (!exists()) mkdirs() }
 
   private val cameraTempDir: File
     get() = File(context.cacheDir, "camera_tmp").apply { if (!exists()) mkdirs() }

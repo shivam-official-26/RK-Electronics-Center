@@ -1,10 +1,21 @@
 package com.example.ui.screens
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import com.example.data.drive.DriveApiResult
+import com.example.data.drive.DriveUploadQueueManager
+import com.example.data.drive.SharedDocumentSource
+import com.example.data.local.CustomerAttachmentStore
+import com.example.data.model.DriveSyncStatus
+import com.example.ui.components.DriveUploadStatusBadge
+import com.example.ui.components.SharedDocumentPreviewDialog
+import java.io.File
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +42,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
@@ -109,6 +121,8 @@ import kotlinx.coroutines.launch
 fun CustomerLedgerScreen(
   state: CustomerLedgerUiState,
   viewModel: CustomerLedgerViewModel,
+  attachmentStore: CustomerAttachmentStore,
+  driveQueueManager: DriveUploadQueueManager,
   onEditCustomer: (String) -> Unit,
   onBack: () -> Unit,
   modifier: Modifier = Modifier,
@@ -125,10 +139,48 @@ fun CustomerLedgerScreen(
   var adjustingRefEntry by remember { mutableStateOf<LedgerEntry?>(null) }
   var showAdjustmentDialog by remember { mutableStateOf(false) }
   var pendingAttachmentEntryId by remember { mutableStateOf<String?>(null) }
-  var previewImageAttachment by remember { mutableStateOf<CustomerAttachment?>(null) }
+  var pendingCameraFile by remember { mutableStateOf<File?>(null) }
+  var previewAttachment by remember { mutableStateOf<CustomerAttachment?>(null) }
+  var previewResolvedFile by remember { mutableStateOf<File?>(null) }
+  var previewIsDownloading by remember { mutableStateOf(false) }
+  var previewDownloadError by remember { mutableStateOf<String?>(null) }
   var showTopMenu by remember { mutableStateOf(false) }
 
   val tabs = listOf("Ledger", "Purchases", "Payments", "Docs")
+
+  val takePictureLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+      val file = pendingCameraFile
+      pendingCameraFile = null
+      val entryId = pendingAttachmentEntryId
+      pendingAttachmentEntryId = null
+      if (success && file != null) {
+        viewModel.attachCapturedPhoto(file, entryId)
+      } else {
+        file?.delete()
+      }
+    }
+
+  val launchCamera = {
+    runCatching {
+      val (uri, file) = attachmentStore.createCameraCaptureUri()
+      pendingCameraFile = file
+      takePictureLauncher.launch(uri)
+    }.onFailure {
+      pendingAttachmentEntryId = null
+      scope.launch { snackbarHostState.showSnackbar("Camera unavailable on this device") }
+    }
+    Unit
+  }
+
+  val cameraPermissionLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+      if (granted) launchCamera()
+      else {
+        pendingAttachmentEntryId = null
+        scope.launch { snackbarHostState.showSnackbar("Camera permission is needed to snap a bill photo") }
+      }
+    }
 
   val photoPicker =
     rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -154,12 +206,29 @@ fun CustomerLedgerScreen(
   }
 
   val openAttachment: (CustomerAttachment) -> Unit = { attachment ->
-    if (attachment.fileType == AttachmentFileType.IMAGE) {
-      previewImageAttachment = attachment
-    } else {
-      val err = openPdfAttachment(context, attachment)
-      if (err != null) {
-        scope.launch { snackbarHostState.showSnackbar(err) }
+    previewAttachment = attachment
+    previewDownloadError = null
+    val local = File(attachment.filePath).takeIf { it.exists() && it.length() > 0L }
+    previewResolvedFile = local
+    if (local == null && !attachment.driveFileId.isNullOrBlank()) {
+      previewIsDownloading = true
+      scope.launch {
+        when (
+          val res =
+            driveQueueManager.resolveOrDownloadFile(
+              driveFileId = attachment.driveFileId,
+              localPath = attachment.filePath,
+              mimeType = attachment.mimeType,
+              displayName = attachment.displayName,
+              expectedSizeBytes = attachment.fileSizeBytes,
+              source = SharedDocumentSource.CUSTOMER_ATTACHMENT,
+              attachmentId = attachment.id,
+            )
+        ) {
+          is DriveApiResult.Success -> previewResolvedFile = res.data
+          is DriveApiResult.Failure -> previewDownloadError = res.message
+        }
+        previewIsDownloading = false
       }
     }
   }
@@ -480,8 +549,27 @@ fun CustomerLedgerScreen(
             item {
               Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
               ) {
+                OutlinedButton(
+                  onClick = {
+                    pendingAttachmentEntryId = null
+                    val hasPerm =
+                      ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                        PackageManager.PERMISSION_GRANTED
+                    if (hasPerm) launchCamera()
+                    else cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                  },
+                  modifier = Modifier.weight(1f).testTag("customer_add_camera_button"),
+                ) {
+                  Icon(
+                    Icons.Outlined.CameraAlt,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                  )
+                  Spacer(modifier = Modifier.width(4.dp))
+                  Text("Camera", maxLines = 1)
+                }
                 OutlinedButton(
                   onClick = {
                     pendingAttachmentEntryId = null
@@ -496,8 +584,8 @@ fun CustomerLedgerScreen(
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                   )
-                  Spacer(modifier = Modifier.width(6.dp))
-                  Text("Add Bill Photo")
+                  Spacer(modifier = Modifier.width(4.dp))
+                  Text("Gallery", maxLines = 1)
                 }
                 OutlinedButton(
                   onClick = {
@@ -511,8 +599,8 @@ fun CustomerLedgerScreen(
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                   )
-                  Spacer(modifier = Modifier.width(6.dp))
-                  Text("Add PDF")
+                  Spacer(modifier = Modifier.width(4.dp))
+                  Text("PDF", maxLines = 1)
                 }
               }
             }
@@ -588,12 +676,55 @@ fun CustomerLedgerScreen(
     )
   }
 
-  previewImageAttachment?.let { attachment ->
-    AttachmentPreviewDialog(
+  previewAttachment?.let { attachment ->
+    SharedDocumentPreviewDialog(
       title = attachment.displayName,
-      filePath = attachment.filePath,
+      fileType = attachment.fileType,
+      mimeType = attachment.mimeType,
+      fileSizeBytes = attachment.fileSizeBytes,
+      recordedAt = attachment.recordedAt,
+      driveStatus = attachment.driveSyncStatus,
+      driveFileId = attachment.driveFileId,
+      driveWebViewLink = attachment.driveWebViewLink,
+      uploadedByEmail = attachment.driveUploadedByEmail,
+      uploadedAt = attachment.driveUploadedAt,
+      uploadError = attachment.driveUploadError,
       caption = attachment.caption,
-      onDismiss = { previewImageAttachment = null },
+      resolvedFile = previewResolvedFile,
+      isDownloading = previewIsDownloading,
+      downloadError = previewDownloadError,
+      onDownloadFromDrive = {
+        previewDownloadError = null
+        previewIsDownloading = true
+        scope.launch {
+          when (
+            val res =
+              driveQueueManager.resolveOrDownloadFile(
+                driveFileId = attachment.driveFileId,
+                localPath = attachment.filePath,
+                mimeType = attachment.mimeType,
+                displayName = attachment.displayName,
+                expectedSizeBytes = attachment.fileSizeBytes,
+                source = SharedDocumentSource.CUSTOMER_ATTACHMENT,
+                attachmentId = attachment.id,
+              )
+          ) {
+            is DriveApiResult.Success -> previewResolvedFile = res.data
+            is DriveApiResult.Failure -> previewDownloadError = res.message
+          }
+          previewIsDownloading = false
+        }
+      },
+      onRetryUpload = {
+        driveQueueManager.triggerImmediateUploadAsync()
+        previewAttachment = null
+        previewResolvedFile = null
+      },
+      onDismiss = {
+        previewAttachment = null
+        previewResolvedFile = null
+        previewDownloadError = null
+      },
     )
   }
 }
@@ -1030,7 +1161,7 @@ private fun CustomerAttachmentCard(
             else MaterialTheme.colorScheme.primary,
         )
       }
-      Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
           text = attachment.displayName,
           style = MaterialTheme.typography.titleSmall,
@@ -1048,6 +1179,16 @@ private fun CustomerAttachmentCard(
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
+        DriveUploadStatusBadge(status = attachment.driveSyncStatus)
+        if (attachment.driveUploadError.isNotBlank() && attachment.driveSyncStatus != DriveSyncStatus.UPLOADED) {
+          Text(
+            text = attachment.driveUploadError,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.error,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
       }
       Icon(
         imageVector = Icons.Outlined.AttachFile,

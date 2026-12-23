@@ -258,6 +258,40 @@ interface CustomerAttachmentDao {
 
   @Query("SELECT * FROM customer_attachments WHERE id = :id AND is_deleted = 0 LIMIT 1")
   suspend fun getAttachmentById(id: String): CustomerAttachmentEntity?
+
+  @Query(
+    "SELECT * FROM customer_attachments WHERE is_deleted = 0 AND (drive_sync_status IN ('PENDING_UPLOAD','FAILED','UPLOADING') OR drive_file_id IS NULL OR drive_file_id = '') ORDER BY recorded_at ASC"
+  )
+  suspend fun getPendingDriveUploads(): List<CustomerAttachmentEntity>
+
+  @Query(
+    "UPDATE customer_attachments SET drive_sync_status = :status, drive_upload_error = :error, drive_upload_attempts = :attempts, updated_at = :updatedAt WHERE id = :id"
+  )
+  suspend fun updateDriveUploadStatus(
+    id: String,
+    status: String,
+    error: String,
+    attempts: Int,
+    updatedAt: Long,
+  )
+
+  @Query(
+    "UPDATE customer_attachments SET storage_provider = 'GOOGLE_DRIVE', drive_file_id = :driveFileId, drive_folder_id = :driveFolderId, drive_web_view_link = :webViewLink, drive_sync_status = 'UPLOADED', drive_uploaded_at = :uploadedAt, drive_uploaded_by_email = :uploadedByEmail, drive_upload_error = '', file_path = :newPath, local_cache_cleaned = :localCacheCleaned, updated_at = :uploadedAt, sync_state = 'PENDING_UPLOAD', last_modified_device_id = :deviceId WHERE id = :id"
+  )
+  suspend fun markDriveUploaded(
+    id: String,
+    driveFileId: String,
+    driveFolderId: String,
+    webViewLink: String?,
+    uploadedAt: Long,
+    uploadedByEmail: String,
+    newPath: String,
+    localCacheCleaned: Boolean,
+    deviceId: String,
+  )
+
+  @Query("UPDATE customer_attachments SET file_path = :newPath, local_cache_cleaned = :cleaned WHERE id = :id")
+  suspend fun updateLocalCachePath(id: String, newPath: String, cleaned: Boolean)
 }
 
 @Dao
@@ -384,6 +418,40 @@ interface BillAttachmentDao {
     updatedAt: Long,
     deviceId: String,
   )
+
+  @Query(
+    "SELECT * FROM bill_attachments WHERE is_deleted = 0 AND (drive_sync_status IN ('PENDING_UPLOAD','FAILED','UPLOADING') OR drive_file_id IS NULL OR drive_file_id = '') ORDER BY recorded_at ASC"
+  )
+  suspend fun getPendingDriveUploads(): List<BillAttachmentEntity>
+
+  @Query(
+    "UPDATE bill_attachments SET drive_sync_status = :status, drive_upload_error = :error, drive_upload_attempts = :attempts, updated_at = :updatedAt WHERE id = :id"
+  )
+  suspend fun updateDriveUploadStatus(
+    id: String,
+    status: String,
+    error: String,
+    attempts: Int,
+    updatedAt: Long,
+  )
+
+  @Query(
+    "UPDATE bill_attachments SET storage_provider = 'GOOGLE_DRIVE', drive_file_id = :driveFileId, drive_folder_id = :driveFolderId, drive_web_view_link = :webViewLink, drive_sync_status = 'UPLOADED', drive_uploaded_at = :uploadedAt, drive_uploaded_by_email = :uploadedByEmail, drive_upload_error = '', local_file_path = :newPath, local_cache_cleaned = :localCacheCleaned, updated_at = :uploadedAt, sync_state = 'PENDING_UPLOAD', last_modified_device_id = :deviceId WHERE id = :id"
+  )
+  suspend fun markDriveUploaded(
+    id: String,
+    driveFileId: String,
+    driveFolderId: String,
+    webViewLink: String?,
+    uploadedAt: Long,
+    uploadedByEmail: String,
+    newPath: String,
+    localCacheCleaned: Boolean,
+    deviceId: String,
+  )
+
+  @Query("UPDATE bill_attachments SET local_file_path = :newPath, local_cache_cleaned = :cleaned WHERE id = :id")
+  suspend fun updateLocalCachePath(id: String, newPath: String, cleaned: Boolean)
 }
 
 @Dao

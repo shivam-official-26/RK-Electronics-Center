@@ -69,7 +69,7 @@ import com.example.data.local.entity.UdhaarSaleItemEntity
     SyncFailureEntity::class,
     SyncConflictEntity::class,
   ],
-  version = 6,
+  version = 7,
   exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -525,6 +525,43 @@ abstract class AppDatabase : RoomDatabase() {
         }
       }
 
+    val MIGRATION_6_7: Migration =
+      object : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+          db.execSQL("ALTER TABLE bill_attachments ADD COLUMN drive_uploaded_at INTEGER")
+          db.execSQL("ALTER TABLE bill_attachments ADD COLUMN drive_uploaded_by_email TEXT NOT NULL DEFAULT ''")
+          db.execSQL("ALTER TABLE bill_attachments ADD COLUMN drive_upload_error TEXT NOT NULL DEFAULT ''")
+          db.execSQL("ALTER TABLE bill_attachments ADD COLUMN drive_upload_attempts INTEGER NOT NULL DEFAULT 0")
+          db.execSQL("ALTER TABLE bill_attachments ADD COLUMN local_cache_cleaned INTEGER NOT NULL DEFAULT 0")
+          db.execSQL("ALTER TABLE bill_attachments ADD COLUMN document_category TEXT NOT NULL DEFAULT 'PURCHASE_BILL'")
+          // Existing un-uploaded local bills move to PENDING_UPLOAD (never falsely marked uploaded).
+          db.execSQL(
+            "UPDATE bill_attachments SET drive_sync_status = 'PENDING_UPLOAD', storage_provider = 'GOOGLE_DRIVE' WHERE drive_file_id IS NULL OR drive_file_id = ''"
+          )
+
+          db.execSQL("ALTER TABLE customer_attachments ADD COLUMN sha256_checksum TEXT NOT NULL DEFAULT ''")
+          db.execSQL("ALTER TABLE customer_attachments ADD COLUMN storage_provider TEXT NOT NULL DEFAULT 'GOOGLE_DRIVE'")
+          db.execSQL("ALTER TABLE customer_attachments ADD COLUMN drive_file_id TEXT")
+          db.execSQL("ALTER TABLE customer_attachments ADD COLUMN drive_folder_id TEXT")
+          db.execSQL("ALTER TABLE customer_attachments ADD COLUMN drive_web_view_link TEXT")
+          db.execSQL("ALTER TABLE customer_attachments ADD COLUMN drive_sync_status TEXT NOT NULL DEFAULT 'PENDING_UPLOAD'")
+          db.execSQL("ALTER TABLE customer_attachments ADD COLUMN drive_uploaded_at INTEGER")
+          db.execSQL("ALTER TABLE customer_attachments ADD COLUMN drive_uploaded_by_email TEXT NOT NULL DEFAULT ''")
+          db.execSQL("ALTER TABLE customer_attachments ADD COLUMN drive_upload_error TEXT NOT NULL DEFAULT ''")
+          db.execSQL("ALTER TABLE customer_attachments ADD COLUMN drive_upload_attempts INTEGER NOT NULL DEFAULT 0")
+          db.execSQL("ALTER TABLE customer_attachments ADD COLUMN local_cache_cleaned INTEGER NOT NULL DEFAULT 0")
+
+          db.execSQL("ALTER TABLE sync_meta ADD COLUMN drive_root_folder_id TEXT NOT NULL DEFAULT ''")
+          db.execSQL("ALTER TABLE sync_meta ADD COLUMN drive_purchase_folder_id TEXT NOT NULL DEFAULT ''")
+          db.execSQL("ALTER TABLE sync_meta ADD COLUMN drive_customer_folder_id TEXT NOT NULL DEFAULT ''")
+          db.execSQL("ALTER TABLE sync_meta ADD COLUMN drive_scanned_folder_id TEXT NOT NULL DEFAULT ''")
+          db.execSQL("ALTER TABLE sync_meta ADD COLUMN drive_shared_with_email TEXT NOT NULL DEFAULT ''")
+          db.execSQL("ALTER TABLE sync_meta ADD COLUMN drive_connected_email TEXT NOT NULL DEFAULT ''")
+          db.execSQL("ALTER TABLE sync_meta ADD COLUMN drive_last_error TEXT NOT NULL DEFAULT ''")
+          db.execSQL("ALTER TABLE sync_meta ADD COLUMN drive_authorized INTEGER NOT NULL DEFAULT 0")
+        }
+      }
+
     @Volatile private var instance: AppDatabase? = null
 
     fun getInstance(context: Context): AppDatabase {
@@ -542,6 +579,7 @@ abstract class AppDatabase : RoomDatabase() {
                 MIGRATION_3_4,
                 MIGRATION_4_5,
                 MIGRATION_5_6,
+                MIGRATION_6_7,
               )
               .build()
               .also { instance = it }

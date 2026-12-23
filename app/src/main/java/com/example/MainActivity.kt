@@ -97,6 +97,7 @@ class MainActivity : ComponentActivity() {
         if (currentUser != null && adminRole != AdminRole.UNAUTHORIZED) {
           syncEngine.attachAdminConfigListener()
           syncEngine.startAutoSync()
+          container.driveUploadQueueManager.startAutoMonitoring()
         }
       }
 
@@ -170,6 +171,8 @@ class MainActivity : ComponentActivity() {
                 imageStore = container.productImageStore,
                 attachmentStore = container.customerAttachmentStore,
                 billStore = container.purchaseBillStore,
+                driveAuthManager = container.driveAuthManager,
+                driveQueueManager = container.driveUploadQueueManager,
                 syncEngine = syncEngine,
                 adminEmail = adminEmail,
                 adminRole = adminRole,

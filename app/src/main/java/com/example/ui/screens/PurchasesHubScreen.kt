@@ -70,9 +70,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.drive.DriveApiResult
+import com.example.data.drive.DriveUploadQueueManager
+import com.example.data.drive.SharedDocumentSource
 import com.example.data.local.PurchaseBillStore
 import com.example.data.model.AttachmentFileType
 import com.example.data.model.BillAttachment
+import java.io.File
 import com.example.data.model.SupplierPayment
 import com.example.data.model.SupplierSummary
 import com.example.ui.components.BillAttachmentCard
@@ -94,6 +98,8 @@ fun PurchasesHubScreen(
   state: PurchasesHubUiState,
   viewModel: PurchasesHubViewModel,
   billStore: PurchaseBillStore,
+  driveQueueManager: DriveUploadQueueManager,
+  onOpenSharedDocuments: () -> Unit,
   onCreatePurchase: (supplierId: String?, billId: String?) -> Unit,
   onOpenPurchase: (purchaseId: String) -> Unit,
   onCreateSupplier: () -> Unit,
@@ -101,15 +107,45 @@ fun PurchasesHubScreen(
   onBack: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val snackbarHostState = remember { SnackbarHostState() }
   val palette = ledgerPalette()
 
   var selectedTab by remember { mutableIntStateOf(0) }
   var previewingBill by remember { mutableStateOf<BillAttachment?>(null) }
+  var previewResolvedFile by remember { mutableStateOf<File?>(null) }
+  var previewIsDownloading by remember { mutableStateOf(false) }
+  var previewDownloadError by remember { mutableStateOf<String?>(null) }
   var reversingPayment by remember { mutableStateOf<SupplierPayment?>(null) }
   var isReversing by remember { mutableStateOf(false) }
+
+  val openBillPreview: (BillAttachment) -> Unit = { bill ->
+    previewingBill = bill
+    previewDownloadError = null
+    val local = File(bill.localFilePath).takeIf { it.exists() && it.length() > 0L }
+    previewResolvedFile = local
+    if (local == null && !bill.driveFileId.isNullOrBlank()) {
+      previewIsDownloading = true
+      scope.launch {
+        when (
+          val res =
+            driveQueueManager.resolveOrDownloadFile(
+              driveFileId = bill.driveFileId,
+              localPath = bill.localFilePath,
+              mimeType = bill.mimeType,
+              displayName = bill.displayName,
+              expectedSizeBytes = bill.fileSizeBytes,
+              source = SharedDocumentSource.BILL_ATTACHMENT,
+              attachmentId = bill.id,
+            )
+        ) {
+          is DriveApiResult.Success -> previewResolvedFile = res.data
+          is DriveApiResult.Failure -> previewDownloadError = res.message
+        }
+        previewIsDownloading = false
+      }
+    }
+  }
 
   LaunchedEffect(Unit) {
     viewModel.events.collect { msg -> snackbarHostState.showSnackbar(msg) }
@@ -412,7 +448,7 @@ fun PurchasesHubScreen(
           }
 
           else -> {
-            item { GoogleDriveStoragePlanCard() }
+            item { GoogleDriveStoragePlanCard(onOpenSharedDocs = onOpenSharedDocuments) }
 
             item {
               Surface(
@@ -465,20 +501,13 @@ fun PurchasesHubScreen(
               items(state.bills, key = { it.id }) { bill ->
                 BillAttachmentCard(
                   bill = bill,
-                  onPreview = {
-                    if (bill.fileType == AttachmentFileType.PDF) {
-                      openBillPdf(context, bill)?.let { err ->
-                        scope.launch { snackbarHostState.showSnackbar(err) }
-                      }
-                    } else {
-                      previewingBill = bill
-                    }
-                  },
-                  onVerifyClick = { previewingBill = bill },
+                  onPreview = { openBillPreview(bill) },
+                  onVerifyClick = { openBillPreview(bill) },
                   onLinkToPurchase =
                     if (!bill.isLinkedToPurchase) {
                       { onCreatePurchase(bill.supplierId, bill.id) }
                     } else null,
+                  onRetryUpload = { driveQueueManager.triggerImmediateUploadAsync() },
                 )
               }
             }
@@ -492,7 +521,41 @@ fun PurchasesHubScreen(
     BillPreviewAndVerifyDialog(
       bill = bill,
       onSaveVerification = { verified, note -> viewModel.setBillVerified(bill.id, verified, note) },
-      onDismiss = { previewingBill = null },
+      onDismiss = {
+        previewingBill = null
+        previewResolvedFile = null
+        previewDownloadError = null
+      },
+      resolvedFile = previewResolvedFile,
+      isDownloading = previewIsDownloading,
+      downloadError = previewDownloadError,
+      onDownloadFromDrive = {
+        previewDownloadError = null
+        previewIsDownloading = true
+        scope.launch {
+          when (
+            val res =
+              driveQueueManager.resolveOrDownloadFile(
+                driveFileId = bill.driveFileId,
+                localPath = bill.localFilePath,
+                mimeType = bill.mimeType,
+                displayName = bill.displayName,
+                expectedSizeBytes = bill.fileSizeBytes,
+                source = SharedDocumentSource.BILL_ATTACHMENT,
+                attachmentId = bill.id,
+              )
+          ) {
+            is DriveApiResult.Success -> previewResolvedFile = res.data
+            is DriveApiResult.Failure -> previewDownloadError = res.message
+          }
+          previewIsDownloading = false
+        }
+      },
+      onRetryUpload = {
+        driveQueueManager.triggerImmediateUploadAsync()
+        previewingBill = null
+        previewResolvedFile = null
+      },
     )
   }
 

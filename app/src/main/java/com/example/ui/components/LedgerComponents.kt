@@ -21,6 +21,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.CloudDone
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.Schedule
+import com.example.data.model.DriveSyncStatus
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -301,6 +306,27 @@ fun SavedAttachmentChip(
         style = MaterialTheme.typography.labelSmall,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.weight(1f, fill = false),
+      )
+      val statusIcon =
+        when (attachment.driveSyncStatus) {
+          DriveSyncStatus.UPLOADED -> Icons.Outlined.CloudDone
+          DriveSyncStatus.FAILED -> Icons.Outlined.ErrorOutline
+          DriveSyncStatus.PENDING_UPLOAD,
+          DriveSyncStatus.UPLOADING -> Icons.Outlined.Schedule
+        }
+      val statusTint =
+        when (attachment.driveSyncStatus) {
+          DriveSyncStatus.UPLOADED -> ledgerPalette().credit
+          DriveSyncStatus.FAILED -> MaterialTheme.colorScheme.error
+          DriveSyncStatus.PENDING_UPLOAD,
+          DriveSyncStatus.UPLOADING -> MaterialTheme.colorScheme.secondary
+        }
+      Icon(
+        imageVector = statusIcon,
+        contentDescription = attachment.driveSyncStatus.label,
+        tint = statusTint,
+        modifier = Modifier.size(13.dp),
       )
     }
   }

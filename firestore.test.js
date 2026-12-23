@@ -400,3 +400,120 @@ test("sync_conflicts preserves both payloads and locks terminal resolved state",
   // Delete forbidden
   await assertFails(ownerDb().collection("sync_conflicts").doc(conflictId).delete());
 });
+
+test("shop_config/drive allows both admins to read, restricts edits to owner, and denies strangers", async () => {
+  await seedAdminConfig(FATHER_EMAIL);
+  const past = new Date(Date.now() - 3000);
+  const payload = {
+    rootFolderId: "drive_root_abc",
+    purchaseBillsFolderId: "drive_pur_1",
+    customerBillsFolderId: "drive_cust_1",
+    scannedDocsFolderId: "drive_scan_1",
+    ownerEmail: OWNER_EMAIL,
+    sharedWithEmail: FATHER_EMAIL,
+    updatedByUid: OWNER_UID,
+    updatedAt: past,
+  };
+
+  // Father cannot create/modify shared folder root config
+  await assertFails(
+    fatherDb().collection("shop_config").doc("drive").set({ ...payload, updatedByUid: FATHER_UID })
+  );
+  // Stranger cannot access
+  await assertFails(strangerDb().collection("shop_config").doc("drive").get());
+
+  // Owner creates config
+  await assertSucceeds(ownerDb().collection("shop_config").doc("drive").set(payload));
+  // Both Owner and Father can read
+  await assertSucceeds(ownerDb().collection("shop_config").doc("drive").get());
+  await assertSucceeds(fatherDb().collection("shop_config").doc("drive").get());
+  // Delete forbidden
+  await assertFails(ownerDb().collection("shop_config").doc("drive").delete());
+});
+
+test("drive_attachments enforces verified UPLOADED state, immutability of driveFileId, and two-admin sharing", async () => {
+  await seedAdminConfig(FATHER_EMAIL);
+  const past = new Date(Date.now() - 3000);
+  const attId = "bill_att_001";
+  const validDoc = {
+    attachmentId: attId,
+    sourceType: "CUSTOMER_ATTACHMENT",
+    documentCategory: "CUSTOMER_BILL",
+    driveFileId: "1AbCdEfGhIjKlMnOpQrStUvWxYz",
+    driveFolderId: "drive_cust_1",
+    driveWebViewLink: "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/view",
+    fileName: "Shree_Ram_Udhaar_Bill.pdf",
+    mimeType: "application/pdf",
+    fileType: "PDF",
+    fileSizeBytes: 184320,
+    sha256Checksum: "abcdef1234567890",
+    customerId: "cust_001",
+    transactionId: "udhaar_tx_001",
+    transactionType: "UDHAAR_ENTRY",
+    status: "UPLOADED",
+    uploadedByUid: OWNER_UID,
+    uploadedByEmail: OWNER_EMAIL,
+    recordedAtMs: Date.now() - 10000,
+    uploadedAtMs: Date.now() - 4000,
+    createdAt: past,
+    updatedAt: past,
+  };
+
+  // Reject non-UPLOADED status in verified index
+  await assertFails(
+    ownerDb()
+      .collection("drive_attachments")
+      .doc(attId)
+      .set({ ...validDoc, status: "PENDING_UPLOAD" })
+  );
+
+  // Reject http:// insecure webViewLink
+  await assertFails(
+    ownerDb()
+      .collection("drive_attachments")
+      .doc(attId)
+      .set({ ...validDoc, driveWebViewLink: "http://evil.example/file" })
+  );
+
+  // Owner stores verified attachment metadata
+  await assertSucceeds(ownerDb().collection("drive_attachments").doc(attId).set(validDoc));
+
+  // Father can read/list and update linked caption/transaction metadata
+  await assertSucceeds(fatherDb().collection("drive_attachments").doc(attId).get());
+  await assertSucceeds(fatherDb().collection("drive_attachments").get());
+  await assertSucceeds(
+    fatherDb()
+      .collection("drive_attachments")
+      .doc(attId)
+      .update({
+        caption: "Checked by Father",
+        updatedAt: new Date(Date.now() - 1000),
+      })
+  );
+
+  // Stranger is denied
+  await assertFails(strangerDb().collection("drive_attachments").doc(attId).get());
+
+  // Changing driveFileId or uploadedByUid after upload is rejected
+  await assertFails(
+    fatherDb()
+      .collection("drive_attachments")
+      .doc(attId)
+      .update({
+        driveFileId: "tampered_file_id",
+        updatedAt: new Date(Date.now() - 500),
+      })
+  );
+  await assertFails(
+    fatherDb()
+      .collection("drive_attachments")
+      .doc(attId)
+      .update({
+        uploadedByUid: FATHER_UID,
+        updatedAt: new Date(Date.now() - 500),
+      })
+  );
+
+  // Delete is rejected
+  await assertFails(ownerDb().collection("drive_attachments").doc(attId).delete());
+});

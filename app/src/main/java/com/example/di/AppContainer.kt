@@ -2,11 +2,15 @@ package com.example.di
 
 import android.content.Context
 import com.example.R
+import com.example.data.drive.AttachmentFileStore
+import com.example.data.drive.DriveUploadQueueManager
+import com.example.data.drive.GoogleDriveApiClient
+import com.example.data.drive.GoogleDriveAuthManager
+import com.example.data.export.LocalBackupManager
 import com.example.data.local.AppDatabase
 import com.example.data.local.CustomerAttachmentStore
 import com.example.data.local.ProductImageStore
 import com.example.data.local.PurchaseBillStore
-import com.example.data.export.LocalBackupManager
 import com.example.data.repository.CatalogRepository
 import com.example.data.repository.CustomerUdhaarRepository
 import com.example.data.repository.InventoryRepository
@@ -36,6 +40,36 @@ class AppContainer(context: Context) {
   val productImageStore: ProductImageStore = ProductImageStore(appContext)
   val customerAttachmentStore: CustomerAttachmentStore = CustomerAttachmentStore(appContext)
   val purchaseBillStore: PurchaseBillStore = PurchaseBillStore(appContext)
+  val attachmentFileStore: AttachmentFileStore = AttachmentFileStore(appContext)
+  val driveAuthManager: GoogleDriveAuthManager = GoogleDriveAuthManager(appContext)
+  val driveApiClient: GoogleDriveApiClient = GoogleDriveApiClient()
+
+  val connectivityMonitor: ConnectivityMonitor by lazy { ConnectivityMonitor(appContext) }
+
+  private val firestoreInstance: FirebaseFirestore by lazy {
+    val dbId = appContext.getString(R.string.firestore_database_id)
+    FirebaseFirestore.getInstance(dbId)
+  }
+
+  val driveUploadQueueManager: DriveUploadQueueManager by lazy {
+    DriveUploadQueueManager(
+      appContext = appContext,
+      authManager = driveAuthManager,
+      apiClient = driveApiClient,
+      fileStore = attachmentFileStore,
+      billDao = database.billAttachmentDao(),
+      customerAttachmentDao = database.customerAttachmentDao(),
+      customerDao = database.customerDao(),
+      supplierDao = database.supplierDao(),
+      purchaseDao = database.purchaseDao(),
+      syncDao = database.syncDao(),
+      settingsDao = database.shopSettingsDao(),
+      connectivityMonitor = connectivityMonitor,
+      firestoreProvider = { firestoreInstance },
+      authProvider = { Firebase.auth },
+      onMetadataUpdated = { syncEngine.triggerSyncAsync() },
+    )
+  }
 
   val shopRepository: ShopRepository =
     OfflineFirstShopRepository(
@@ -64,6 +98,7 @@ class AppContainer(context: Context) {
       attachmentDao = database.customerAttachmentDao(),
       productDao = database.productDao(),
       settingsDao = database.shopSettingsDao(),
+      onAttachmentQueued = { driveUploadQueueManager.triggerImmediateUploadAsync() },
     )
 
   val purchaseSupplierRepository: PurchaseSupplierRepository =
@@ -74,6 +109,7 @@ class AppContainer(context: Context) {
       billDao = database.billAttachmentDao(),
       productDao = database.productDao(),
       settingsDao = database.shopSettingsDao(),
+      onAttachmentQueued = { driveUploadQueueManager.triggerImmediateUploadAsync() },
     )
 
   val reportsRepository: ReportsRepository =
@@ -91,17 +127,13 @@ class AppContainer(context: Context) {
 
   val backupManager: LocalBackupManager by lazy { LocalBackupManager(database) }
 
-  val connectivityMonitor: ConnectivityMonitor by lazy { ConnectivityMonitor(appContext) }
-
   /**
    * Lazily initialized so local Room Robolectric tests do not require a live FirebaseApp.
    * Always binds to the named applet Firestore database ID.
    */
   val syncEngine: FirestoreSyncEngine by lazy {
-    val dbId = appContext.getString(R.string.firestore_database_id)
-    val firestore = FirebaseFirestore.getInstance(dbId)
     FirestoreSyncEngine(
-      firestore = firestore,
+      firestore = firestoreInstance,
       auth = Firebase.auth,
       syncDao = database.syncDao(),
       outboxDao = database.syncOutboxDao(),

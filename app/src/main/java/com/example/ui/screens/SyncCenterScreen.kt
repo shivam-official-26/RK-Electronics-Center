@@ -27,8 +27,10 @@ import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.FolderShared
 import androidx.compose.material.icons.outlined.MergeType
 import androidx.compose.material.icons.outlined.Sync
+import com.example.data.drive.DriveConnectionSnapshot
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -114,11 +116,13 @@ fun syncStatusVisuals(status: OverallSyncStatus): Triple<Color, Color, ImageVect
 @Composable
 fun SyncCenterScreen(
   snapshot: SyncStatusSnapshot,
+  driveConnection: DriveConnectionSnapshot,
   adminEmail: String,
   adminRole: AdminRole,
   isBusy: Boolean,
   messages: SharedFlow<String>,
   onSyncNow: () -> Unit,
+  onOpenSharedDocuments: () -> Unit,
   onResolveConflict: (conflictId: String, keepLocal: Boolean, note: String) -> Unit,
   onUpdateCoAdmin: (email: String, coAdminName: String, ownerName: String) -> Unit,
   onBack: () -> Unit,
@@ -222,6 +226,56 @@ fun SyncCenterScreen(
             }
             items(resolvedConflicts, key = { "res_${it.id}" }) { conflict ->
               ResolvedConflictRow(conflict = conflict)
+            }
+          }
+
+          item {
+            Card(
+              onClick = onOpenSharedDocuments,
+              modifier = Modifier.fillMaxWidth().testTag("sync_center_shared_docs_card"),
+              shape = MaterialTheme.shapes.medium,
+              colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+              border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+              elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            ) {
+              Row(
+                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+              ) {
+                Box(
+                  modifier =
+                    Modifier.size(40.dp)
+                      .clip(CircleShape)
+                      .background(MaterialTheme.colorScheme.primaryContainer),
+                  contentAlignment = Alignment.Center,
+                ) {
+                  Icon(
+                    imageVector = Icons.Outlined.FolderShared,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp),
+                  )
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                  Text(
+                    text = "Shared Google Drive Documents",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                  )
+                  Text(
+                    text =
+                      "${driveConnection.queue.uploadedCount} uploaded · ${driveConnection.queue.pendingCount} pending · ${driveConnection.queue.failedCount} failed",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                }
+                Text(
+                  text = "Open",
+                  style = MaterialTheme.typography.labelLarge,
+                  color = MaterialTheme.colorScheme.primary,
+                )
+              }
             }
           }
 
